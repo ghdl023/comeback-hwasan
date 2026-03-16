@@ -413,10 +413,6 @@ export default function NewWorkoutPage() {
         open={selectorOpen}
         onClose={() => setSelectorOpen(false)}
         onSelect={handleExercisesSelected}
-        onAddExercise={() => {
-          setSelectorOpen(false);
-          window.location.href = "/exercises";
-        }}
         initialSelected={exerciseGroups.map((g) => g.exercise)}
       />
     </>

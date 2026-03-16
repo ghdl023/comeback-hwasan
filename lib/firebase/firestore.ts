@@ -259,6 +259,26 @@ export async function getExerciseCountsByCategory(
   return counts;
 }
 
+export async function findParentExerciseByName(
+  userId: string,
+  name: string,
+  muscleGroup: string | null
+): Promise<Exercise | null> {
+  const q = query(
+    collection(db, "exercises"),
+    where("user_id", "in", [userId, "system"]),
+    where("name", "==", name),
+    where("parent_id", "==", null)
+  );
+  const snap = await getDocs(q);
+  if (snap.empty) return null;
+  if (muscleGroup) {
+    const matched = snap.docs.find((d) => d.data().muscle_group === muscleGroup);
+    if (matched) return normalizeExercise(serializeDoc<Exercise>(matched.id, matched.data()));
+  }
+  return normalizeExercise(serializeDoc<Exercise>(snap.docs[0].id, snap.docs[0].data()));
+}
+
 export async function addExercise(
   data: Omit<Exercise, "id" | "created_at">
 ): Promise<Exercise> {

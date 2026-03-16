@@ -9,14 +9,17 @@ import {
   getChildExercises,
   getExerciseCountsByMuscleGroup,
   getExerciseCountsByCategory,
+  addExercise,
+  findParentExerciseByName,
 } from "@/lib/firebase/firestore";
-import type { Exercise, MuscleGroup, ExerciseCategory } from "@/lib/types";
+import type { Exercise, MuscleGroup, ExerciseCategory, SetFieldType } from "@/lib/types";
 import {
   MUSCLE_GROUPS,
   MUSCLE_GROUP_LABELS,
   MUSCLE_GROUP_ICONS,
   EXERCISE_CATEGORIES,
   EXERCISE_CATEGORY_LABELS,
+  SET_FIELD_LABELS,
   getCategoryLabel,
 } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -52,7 +55,7 @@ interface ExerciseSelectorProps {
   onBackRef?: React.MutableRefObject<(() => boolean) | null>;
 }
 
-type ViewLevel = "muscle_groups" | "exercises" | "sub_exercises";
+type ViewLevel = "muscle_groups" | "exercises" | "sub_exercises" | "add_custom";
 
 interface NavigationState {
   level: ViewLevel;
@@ -205,7 +208,10 @@ export function ExerciseSelector({
   };
 
   const handleBack = () => {
-    if (nav.level === "sub_exercises") {
+    if (nav.level === "add_custom") {
+      setNav({ level: "muscle_groups" });
+      setExercises([]);
+    } else if (nav.level === "sub_exercises") {
       if (nav.category) {
         setNav({ level: "exercises", category: nav.category });
         loadExercisesForCategory(nav.category);
@@ -230,7 +236,7 @@ export function ExerciseSelector({
         setSearchQuery("");
         return true;
       }
-      if (nav.level === "sub_exercises" || nav.level === "exercises") {
+      if (nav.level === "sub_exercises" || nav.level === "exercises" || nav.level === "add_custom") {
         handleBack();
         return true;
       }
@@ -263,6 +269,9 @@ export function ExerciseSelector({
     }
     if (nav.level === "sub_exercises" && nav.parentExercise) {
       return nav.parentExercise.name;
+    }
+    if (nav.level === "add_custom") {
+      return "커스텀 운동 추가";
     }
     return "운동 선택";
   }, [nav, isSearching]);
@@ -310,15 +319,17 @@ export function ExerciseSelector({
           )}
         </div>
 
-        <Button
-          variant="ghost"
-          size="icon"
-          className="shrink-0 h-9 w-9"
-          onClick={onAddExercise}
-          data-testid="button-selector-add"
-        >
-          <Plus className="h-5 w-5" />
-        </Button>
+        {nav.level !== "add_custom" && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0 h-9 w-9"
+            onClick={() => setNav({ level: "add_custom" })}
+            data-testid="button-selector-add"
+          >
+            <Plus className="h-5 w-5" />
+          </Button>
+        )}
       </div>
 
       {!isSearching && nav.level !== "muscle_groups" && (
@@ -334,6 +345,16 @@ export function ExerciseSelector({
             selected={selected}
             onSelect={handleSelectExercise}
             existingIds={existingExerciseIds}
+          />
+        ) : nav.level === "add_custom" ? (
+          <AddCustomExerciseView
+            userId={user?.uid || ""}
+            onCreated={(ex) => {
+              setNav({ level: "muscle_groups" });
+              loadMuscleGroupCounts();
+              loadCategoryCounts();
+              loadAllExercises();
+            }}
           />
         ) : nav.level === "muscle_groups" ? (
           <MuscleGroupsView
@@ -545,6 +566,163 @@ function MuscleGroupsView({
   );
 }
 
+const ALL_SET_FIELDS: SetFieldType[] = ["weight", "reps", "rest_seconds", "speed", "duration_seconds", "incline"];
+
+function AddCustomExerciseView({
+  userId,
+  onCreated,
+}: {
+  userId: string;
+  onCreated: (ex: Exercise) => void;
+}) {
+  const [name, setName] = useState("");
+  const [muscleGroup, setMuscleGroup] = useState<MuscleGroup>("chest");
+  const [selectedFields, setSelectedFields] = useState<SetFieldType[]>(["weight", "reps"]);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const toggleField = (field: SetFieldType) => {
+    setSelectedFields((prev) =>
+      prev.includes(field) ? prev.filter((f) => f !== field) : [...prev, field]
+    );
+  };
+
+  const handleSubmit = async () => {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError("운동명을 입력해주세요.");
+      return;
+    }
+    if (selectedFields.length === 0) {
+      setError("운동방식을 하나 이상 선택해주세요.");
+      return;
+    }
+    setError("");
+    setSubmitting(true);
+
+    try {
+      let parentId: string | null = null;
+      let exerciseName = trimmed;
+
+      if (trimmed.includes(":")) {
+        const parts = trimmed.split(":");
+        const parentName = parts[0].trim();
+        exerciseName = trimmed;
+
+        if (parentName) {
+          const existingParent = await findParentExerciseByName(userId, parentName, muscleGroup);
+          if (existingParent) {
+            parentId = existingParent.id;
+          } else {
+            const newParent = await addExercise({
+              user_id: userId,
+              name: parentName,
+              category: "custom",
+              muscle_group: muscleGroup,
+              parent_id: null,
+              set_fields: selectedFields,
+            });
+            parentId = newParent.id;
+          }
+        }
+      }
+
+      const created = await addExercise({
+        user_id: userId,
+        name: exerciseName,
+        category: "custom",
+        muscle_group: muscleGroup,
+        parent_id: parentId,
+        set_fields: selectedFields,
+      });
+      onCreated(created);
+    } catch {
+      setError("운동 추가에 실패했습니다.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="px-4 py-4 space-y-5">
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium">운동명</label>
+        <Input
+          placeholder="운동명 입력"
+          value={name}
+          onChange={(e) => { setName(e.target.value.slice(0, 30)); setError(""); }}
+          maxLength={30}
+          data-testid="input-custom-exercise-name"
+        />
+        <p className="text-[11px] text-muted-foreground leading-relaxed">
+          &apos;스쿼트:바벨&apos; 형식으로 운동명을 지정하면 &apos;스쿼트&apos;라는 상위 그룹에 &apos;바벨&apos; 운동이 속하게 됩니다.
+        </p>
+        <p className="text-[11px] text-muted-foreground text-right">{name.length}/30</p>
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium">주요 운동부위</label>
+        <select
+          value={muscleGroup}
+          onChange={(e) => setMuscleGroup(e.target.value as MuscleGroup)}
+          className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+          data-testid="select-custom-muscle-group"
+        >
+          {MUSCLE_GROUPS.map((mg) => (
+            <option key={mg} value={mg}>{MUSCLE_GROUP_LABELS[mg]}</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium">운동방식</label>
+        <div className="flex flex-wrap gap-2">
+          {ALL_SET_FIELDS.map((field) => {
+            const active = selectedFields.includes(field);
+            return (
+              <button
+                key={field}
+                type="button"
+                onClick={() => toggleField(field)}
+                className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                  active
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-muted/50 text-muted-foreground border-border hover:bg-muted"
+                }`}
+                data-testid={`toggle-set-field-${field}`}
+              >
+                {SET_FIELD_LABELS[field]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {error && (
+        <p className="text-xs text-red-500" data-testid="text-custom-exercise-error">{error}</p>
+      )}
+
+      <Button
+        className="w-full"
+        size="lg"
+        disabled={submitting}
+        onClick={handleSubmit}
+        data-testid="button-submit-custom-exercise"
+      >
+        {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "운동 추가하기"}
+      </Button>
+    </div>
+  );
+}
+
+function CustomBadge() {
+  return (
+    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400">
+      커스텀
+    </span>
+  );
+}
+
 function ExerciseListView({
   exercises,
   selected,
@@ -597,8 +775,11 @@ function ExerciseListView({
               data-testid={`button-exercise-${ex.id}`}
             >
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{ex.name}</p>
-                {ex.category && (
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-medium truncate">{ex.name}</p>
+                  {ex.user_id !== "system" && <CustomBadge />}
+                </div>
+                {ex.category && ex.category !== "custom" && (
                   <p className="text-xs text-muted-foreground mt-0.5">
                     {getCategoryLabel(ex.category)}
                   </p>
@@ -687,7 +868,10 @@ function SearchResultsView({
             data-testid={`button-search-result-${ex.id}`}
           >
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">{ex.name}</p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-sm font-medium truncate">{ex.name}</p>
+                {ex.user_id !== "system" && <CustomBadge />}
+              </div>
               <div className="flex items-center gap-2 mt-0.5">
                 {ex.muscle_group && (
                   <span className="text-xs text-muted-foreground">
