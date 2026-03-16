@@ -184,16 +184,22 @@ export const MUSCLE_GROUP_ICONS: Record<MuscleGroup, string> = {
 
 
 export const EXERCISE_CATEGORIES = [
-  "barbell",
-  "dumbbell",
-  "machine",
-  "cable",
-  "bodyweight",
+  "system",
+  "custom",
   "cardio",
-  "other",
+  "fullbody",
+  "stretching",
 ] as const;
 
 export type ExerciseCategory = (typeof EXERCISE_CATEGORIES)[number];
+
+export const EXERCISE_CATEGORY_LABELS: Record<ExerciseCategory, string> = {
+  system: "시스템",
+  custom: "커스텀",
+  cardio: "유산소",
+  fullbody: "전신",
+  stretching: "스트레칭",
+};
 
 export type CalendarDisplayItem = "workout" | "body" | "memo";
 

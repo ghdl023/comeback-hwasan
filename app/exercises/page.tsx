@@ -8,7 +8,8 @@ import {
   deleteExercise,
 } from "@/lib/firebase/firestore";
 import type { Exercise, MuscleGroup, SetFieldType } from "@/lib/types";
-import { EXERCISE_CATEGORIES, MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, SET_FIELD_LABELS, DEFAULT_SET_FIELDS } from "@/lib/types";
+import { EXERCISE_CATEGORIES, EXERCISE_CATEGORY_LABELS, MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, SET_FIELD_LABELS, DEFAULT_SET_FIELDS } from "@/lib/types";
+import type { ExerciseCategory } from "@/lib/types";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
@@ -57,7 +58,7 @@ export default function ExercisesPage() {
 
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
-  const [category, setCategory] = useState("barbell");
+  const [category, setCategory] = useState<ExerciseCategory>("system");
   const [muscleGroup, setMuscleGroup] = useState("");
   const [newSetFields, setNewSetFields] = useState<SetFieldType[]>([...DEFAULT_SET_FIELDS]);
   const [saving, setSaving] = useState(false);
@@ -112,7 +113,7 @@ export default function ExercisesPage() {
         [...prev, data].sort((a, b) => a.name.localeCompare(b.name))
       );
       setName("");
-      setCategory("barbell");
+      setCategory("system");
       setMuscleGroup("");
       setNewSetFields([...DEFAULT_SET_FIELDS]);
       setShowForm(false);
@@ -290,7 +291,7 @@ export default function ExercisesPage() {
                   <SelectContent>
                     {EXERCISE_CATEGORIES.map((c) => (
                       <SelectItem key={c} value={c}>
-                        {c.charAt(0).toUpperCase() + c.slice(1)}
+                        {EXERCISE_CATEGORY_LABELS[c]}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -359,7 +360,7 @@ export default function ExercisesPage() {
             <SelectItem value="all">전체</SelectItem>
             {EXERCISE_CATEGORIES.map((c) => (
               <SelectItem key={c} value={c}>
-                {c.charAt(0).toUpperCase() + c.slice(1)}
+                {EXERCISE_CATEGORY_LABELS[c]}
               </SelectItem>
             ))}
           </SelectContent>
@@ -417,7 +418,7 @@ export default function ExercisesPage() {
                       <SelectContent>
                         {EXERCISE_CATEGORIES.map((c) => (
                           <SelectItem key={c} value={c}>
-                            {c.charAt(0).toUpperCase() + c.slice(1)}
+                            {EXERCISE_CATEGORY_LABELS[c]}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -473,7 +474,7 @@ export default function ExercisesPage() {
                     <div className="flex items-center gap-2 min-w-0 flex-wrap">
                       <p className="text-sm font-medium">{ex.name}</p>
                       <Badge variant="secondary" className="text-[10px] h-5">
-                        {ex.category}
+                        {EXERCISE_CATEGORY_LABELS[ex.category as ExerciseCategory] || ex.category}
                       </Badge>
                       {ex.muscle_group && (
                         <Badge variant="outline" className="text-[10px] h-5">

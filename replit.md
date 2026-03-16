@@ -50,6 +50,7 @@ middleware.ts           - Next.js middleware (passthrough — auth is client-sid
   - `role`: `"user"` (default) or `"super_admin"`; super_admin can access /exercises, /users pages
   - `is_active`: boolean (default true); inactive users are blocked from login and auto-login
 - `exercises` - Exercise library (user_id, name, category, muscle_group, parent_id, created_at)
+  - `category` values: `system`(시스템), `custom`(커스텀), `cardio`(유산소), `fullbody`(전신), `stretching`(스트레칭)
   - Supports hierarchical 3-depth structure: 대분류(muscle_group) → 중분류(parent, parent_id=null) → 상세운동(child, parent_id=parentDoc.id)
   - `user_id: "system"` for system-wide exercises visible to all users
   - `user_id: <uid>` for user-created custom exercises

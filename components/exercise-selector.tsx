@@ -5,14 +5,18 @@ import { useAuth } from "@/components/auth-provider";
 import {
   getExercises,
   getExercisesByMuscleGroup,
+  getExercisesByCategory,
   getChildExercises,
   getExerciseCountsByMuscleGroup,
+  getExerciseCountsByCategory,
 } from "@/lib/firebase/firestore";
-import type { Exercise, MuscleGroup } from "@/lib/types";
+import type { Exercise, MuscleGroup, ExerciseCategory } from "@/lib/types";
 import {
   MUSCLE_GROUPS,
   MUSCLE_GROUP_LABELS,
   MUSCLE_GROUP_ICONS,
+  EXERCISE_CATEGORIES,
+  EXERCISE_CATEGORY_LABELS,
 } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +29,11 @@ import {
   Loader2,
   Dumbbell,
   Check,
+  Settings2,
+  UserPlus,
+  HeartPulse,
+  PersonStanding,
+  StretchHorizontal,
 } from "lucide-react";
 
 export interface ExistingDayExercise {
@@ -47,6 +56,7 @@ type ViewLevel = "muscle_groups" | "exercises" | "sub_exercises";
 interface NavigationState {
   level: ViewLevel;
   muscleGroup?: MuscleGroup;
+  category?: ExerciseCategory;
   parentExercise?: Exercise;
 }
 
@@ -68,6 +78,9 @@ export function ExerciseSelector({
   const [muscleGroupCounts, setMuscleGroupCounts] = useState<
     Record<string, number>
   >({});
+  const [categoryCounts, setCategoryCounts] = useState<
+    Record<string, number>
+  >({});
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -76,6 +89,7 @@ export function ExerciseSelector({
       setSearchQuery("");
       setSelected(initialSelected);
       loadMuscleGroupCounts();
+      loadCategoryCounts();
       loadAllExercises();
     }
   }, [open, user]);
@@ -87,6 +101,16 @@ export function ExerciseSelector({
       setMuscleGroupCounts(counts);
     } catch {
       setMuscleGroupCounts({});
+    }
+  };
+
+  const loadCategoryCounts = async () => {
+    if (!user) return;
+    try {
+      const counts = await getExerciseCountsByCategory(user.uid);
+      setCategoryCounts(counts);
+    } catch {
+      setCategoryCounts({});
     }
   };
 
@@ -126,15 +150,34 @@ export function ExerciseSelector({
     }
   };
 
+  const loadExercisesForCategory = async (cat: ExerciseCategory) => {
+    if (!user) return;
+    setLoading(true);
+    try {
+      const data = await getExercisesByCategory(user.uid, cat);
+      setExercises(data);
+    } catch {
+      setExercises([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleMuscleGroupClick = (mg: MuscleGroup) => {
     setNav({ level: "exercises", muscleGroup: mg });
     loadExercisesForMuscleGroup(mg);
+  };
+
+  const handleCategoryClick = (cat: ExerciseCategory) => {
+    setNav({ level: "exercises", category: cat });
+    loadExercisesForCategory(cat);
   };
 
   const handleExerciseClick = (exercise: Exercise) => {
     setNav({
       level: "sub_exercises",
       muscleGroup: nav.muscleGroup,
+      category: nav.category,
       parentExercise: exercise,
     });
     loadChildExercises(exercise);
@@ -161,9 +204,17 @@ export function ExerciseSelector({
   };
 
   const handleBack = () => {
-    if (nav.level === "sub_exercises" && nav.muscleGroup) {
-      setNav({ level: "exercises", muscleGroup: nav.muscleGroup });
-      loadExercisesForMuscleGroup(nav.muscleGroup);
+    if (nav.level === "sub_exercises") {
+      if (nav.category) {
+        setNav({ level: "exercises", category: nav.category });
+        loadExercisesForCategory(nav.category);
+      } else if (nav.muscleGroup) {
+        setNav({ level: "exercises", muscleGroup: nav.muscleGroup });
+        loadExercisesForMuscleGroup(nav.muscleGroup);
+      } else {
+        setNav({ level: "muscle_groups" });
+        setExercises([]);
+      }
     } else {
       setNav({ level: "muscle_groups" });
       setExercises([]);
@@ -283,7 +334,9 @@ export function ExerciseSelector({
         ) : nav.level === "muscle_groups" ? (
           <MuscleGroupsView
             counts={muscleGroupCounts}
+            categoryCounts={categoryCounts}
             onSelect={handleMuscleGroupClick}
+            onSelectCategory={handleCategoryClick}
           />
         ) : loading ? (
           <div className="flex items-center justify-center py-20">
@@ -408,39 +461,82 @@ export function ExerciseSelector({
   );
 }
 
+const CATEGORY_ICONS: Record<ExerciseCategory, React.ReactNode> = {
+  system: <Settings2 className="h-6 w-6 text-blue-500" />,
+  custom: <UserPlus className="h-6 w-6 text-violet-500" />,
+  cardio: <HeartPulse className="h-6 w-6 text-red-500" />,
+  fullbody: <PersonStanding className="h-6 w-6 text-green-500" />,
+  stretching: <StretchHorizontal className="h-6 w-6 text-amber-500" />,
+};
+
 function MuscleGroupsView({
   counts,
+  categoryCounts,
   onSelect,
+  onSelectCategory,
 }: {
   counts: Record<string, number>;
+  categoryCounts: Record<string, number>;
   onSelect: (mg: MuscleGroup) => void;
+  onSelectCategory: (cat: ExerciseCategory) => void;
 }) {
   return (
-    <div className="p-4 grid grid-cols-3 gap-3">
-      {MUSCLE_GROUPS.map((mg) => (
-        <button
-          key={mg}
-          className="flex flex-col items-center gap-2 p-3.5 rounded-xl border border-border/60 bg-card shadow-sm hover:shadow-md hover:border-primary/30 active:bg-muted transition-all text-center"
-          onClick={() => onSelect(mg)}
-          data-testid={`button-muscle-group-${mg}`}
-        >
-          <div className="flex items-center justify-center w-14 h-14 rounded-xl bg-primary/10 shrink-0 overflow-hidden">
-            <img
-              src={MUSCLE_GROUP_ICONS[mg]}
-              alt={MUSCLE_GROUP_LABELS[mg]}
-              className="w-10 h-10 object-contain"
-            />
-          </div>
-          <div>
-            <p className="font-medium text-sm leading-tight">
-              {MUSCLE_GROUP_LABELS[mg]}
-            </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {counts[mg] || 0}개
-            </p>
-          </div>
-        </button>
-      ))}
+    <div className="p-4 space-y-5">
+      <div>
+        <p className="text-xs font-semibold text-muted-foreground mb-2 px-0.5">카테고리</p>
+        <div className="grid grid-cols-5 gap-2">
+          {EXERCISE_CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl border border-border/60 bg-card shadow-sm hover:shadow-md hover:border-primary/30 active:bg-muted transition-all text-center"
+              onClick={() => onSelectCategory(cat)}
+              data-testid={`button-category-${cat}`}
+            >
+              <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-muted/60 shrink-0">
+                {CATEGORY_ICONS[cat]}
+              </div>
+              <div>
+                <p className="font-medium text-xs leading-tight">
+                  {EXERCISE_CATEGORY_LABELS[cat]}
+                </p>
+                <p className="text-[10px] text-muted-foreground">
+                  {categoryCounts[cat] || 0}개
+                </p>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <p className="text-xs font-semibold text-muted-foreground mb-2 px-0.5">운동 부위</p>
+        <div className="grid grid-cols-3 gap-3">
+          {MUSCLE_GROUPS.map((mg) => (
+            <button
+              key={mg}
+              className="flex flex-col items-center gap-2 p-3.5 rounded-xl border border-border/60 bg-card shadow-sm hover:shadow-md hover:border-primary/30 active:bg-muted transition-all text-center"
+              onClick={() => onSelect(mg)}
+              data-testid={`button-muscle-group-${mg}`}
+            >
+              <div className="flex items-center justify-center w-14 h-14 rounded-xl bg-primary/10 shrink-0 overflow-hidden">
+                <img
+                  src={MUSCLE_GROUP_ICONS[mg]}
+                  alt={MUSCLE_GROUP_LABELS[mg]}
+                  className="w-10 h-10 object-contain"
+                />
+              </div>
+              <div>
+                <p className="font-medium text-sm leading-tight">
+                  {MUSCLE_GROUP_LABELS[mg]}
+                </p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {counts[mg] || 0}개
+                </p>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -500,7 +596,7 @@ function ExerciseListView({
                 <p className="text-sm font-medium truncate">{ex.name}</p>
                 {ex.category && (
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    {ex.category}
+                    {EXERCISE_CATEGORY_LABELS[ex.category as ExerciseCategory] || ex.category}
                   </p>
                 )}
               </div>
@@ -597,7 +693,7 @@ function SearchResultsView({
                 )}
                 {ex.category && (
                   <span className="text-xs text-muted-foreground">
-                    {ex.category}
+                    {EXERCISE_CATEGORY_LABELS[ex.category as ExerciseCategory] || ex.category}
                   </span>
                 )}
               </div>
