@@ -486,15 +486,15 @@ export function SetEditor({
             <Dumbbell className="h-5 w-5 text-primary" />
             <h2 className="text-lg font-bold flex-1">{exercise?.name || "운동"}</h2>
             <button
-              className="shrink-0 active:scale-90 transition-transform w-8 h-8 rounded-md bg-amber-400 flex items-center justify-center"
+              className="shrink-0 active:scale-90 transition-transform w-6 h-6 rounded bg-amber-400 flex items-center justify-center"
               onClick={openExerciseMemo}
               data-testid="button-exercise-memo"
             >
-              <StickyNote className="h-4.5 w-4.5 text-white" />
+              <StickyNote className="h-3.5 w-3.5 text-white" />
             </button>
-            <div className="w-2" />
+            <div className="w-1.5" />
             <button
-              className="shrink-0 active:scale-90 transition-transform"
+              className="shrink-0 active:scale-90 transition-transform flex items-center justify-center"
               onClick={() => {
                 const name = exercise?.name || "운동";
                 const searchName = name.includes(":") ? name.split(":")[0] : name;
@@ -503,7 +503,7 @@ export function SetEditor({
               }}
               data-testid="button-youtube-search"
             >
-              <SiYoutube className="h-7 w-7 text-[#FF0000]" />
+              <SiYoutube className="h-5.5 w-5.5 text-[#FF0000]" />
             </button>
           </div>
           {exercise?.muscle_group && (
