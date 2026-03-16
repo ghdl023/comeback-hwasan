@@ -427,15 +427,14 @@ export default function DashboardPage() {
           });
         }
       });
-      await addWorkoutSets(setsToCreate);
-      const [w, s, e] = await Promise.all([
-        getWorkouts(user.uid),
-        getWorkoutSetsByUser(user.uid),
-        getExercises(user.uid),
-      ]);
-      setWorkouts(w);
-      setSets(s);
-      setExercises(e);
+      const createdSets = await addWorkoutSets(setsToCreate);
+      setWorkouts((prev) => [workout, ...prev]);
+      setExercises((prev) => {
+        const existingIds = new Set(prev.map((e) => e.id));
+        const newExercises = selectedExercises.filter((e) => !existingIds.has(e.id));
+        return newExercises.length > 0 ? [...prev, ...newExercises] : prev;
+      });
+      setSets((prev) => [...prev, ...createdSets]);
     } catch (err) {
       console.error("Workout create error:", err);
     }
@@ -1161,6 +1160,7 @@ export default function DashboardPage() {
         sets={editSets}
         date={selectedDateStr}
         workoutId={editWorkoutId}
+        userId={user!.uid}
         onClose={() => setSetEditExerciseId(null)}
         onSetsChanged={(updatedSets) => {
           setSets((prev) => {

@@ -7,7 +7,14 @@ import {
   updateWorkoutSet,
   deleteWorkoutSet,
   addSingleWorkoutSet,
+  getExerciseMemos,
+  addExerciseMemo,
+  updateExerciseMemo,
+  deleteExerciseMemo,
 } from "@/lib/firebase/firestore";
+import type { ExerciseMemo } from "@/lib/types";
+import { Textarea } from "@/components/ui/textarea";
+import { Card } from "@/components/ui/card";
 import { useRestTimer, type TimerState } from "@/components/rest-timer-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +35,7 @@ import {
   Timer,
   Circle,
   Pause,
+  StickyNote,
 } from "lucide-react";
 import { SiYoutube } from "react-icons/si";
 
@@ -42,6 +50,7 @@ interface SetEditorProps {
   sets: WorkoutSet[];
   date: string;
   workoutId: string;
+  userId: string;
   onClose: () => void;
   onSetsChanged: (updatedSets: WorkoutSet[]) => void;
   dayExercises?: DayExerciseInfo[];
@@ -93,6 +102,7 @@ export function SetEditor({
   sets,
   date,
   workoutId,
+  userId,
   onClose,
   onSetsChanged,
   dayExercises,
@@ -105,6 +115,88 @@ export function SetEditor({
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [exerciseListOpen, setExerciseListOpen] = useState(false);
   const saveTimers = useRef<Record<string, NodeJS.Timeout>>({});
+
+  const [exerciseMemoOpen, setExerciseMemoOpen] = useState(false);
+  const [exerciseMemos, setExerciseMemos] = useState<ExerciseMemo[]>([]);
+  const [exerciseMemosLoading, setExerciseMemosLoading] = useState(false);
+  const [exerciseMemoEditing, setExerciseMemoEditing] = useState<ExerciseMemo | null>(null);
+  const [exerciseMemoAdding, setExerciseMemoAdding] = useState(false);
+  const [exerciseMemoContent, setExerciseMemoContent] = useState("");
+  const [exerciseMemoSaving, setExerciseMemoSaving] = useState(false);
+  const [exerciseMemoDeleteConfirm, setExerciseMemoDeleteConfirm] = useState<string | null>(null);
+
+  const openExerciseMemo = useCallback(async () => {
+    setExerciseMemoOpen(true);
+    setExerciseMemosLoading(true);
+    try {
+      const memos = await getExerciseMemos(userId, exerciseId);
+      setExerciseMemos(memos);
+    } catch (err) {
+      console.error("Load exercise memos error:", err);
+    } finally {
+      setExerciseMemosLoading(false);
+    }
+  }, [userId, exerciseId]);
+
+  const handleAddExerciseMemo = async () => {
+    const trimmed = exerciseMemoContent.trim();
+    if (!trimmed) return;
+    setExerciseMemoSaving(true);
+    try {
+      const now = new Date().toISOString();
+      const created = await addExerciseMemo({
+        user_id: userId,
+        exercise_id: exerciseId,
+        content: trimmed,
+        created_at: now,
+        updated_at: now,
+      });
+      setExerciseMemos((prev) => [created, ...prev]);
+      setExerciseMemoContent("");
+      setExerciseMemoAdding(false);
+    } catch (err) {
+      console.error("Add exercise memo error:", err);
+    } finally {
+      setExerciseMemoSaving(false);
+    }
+  };
+
+  const handleUpdateExerciseMemo = async () => {
+    if (!exerciseMemoEditing) return;
+    const trimmed = exerciseMemoContent.trim();
+    if (!trimmed) return;
+    setExerciseMemoSaving(true);
+    try {
+      await updateExerciseMemo(exerciseMemoEditing.id, { content: trimmed });
+      setExerciseMemos((prev) =>
+        prev.map((m) =>
+          m.id === exerciseMemoEditing.id
+            ? { ...m, content: trimmed, updated_at: new Date().toISOString() }
+            : m
+        )
+      );
+      setExerciseMemoEditing(null);
+      setExerciseMemoContent("");
+    } catch (err) {
+      console.error("Update exercise memo error:", err);
+    } finally {
+      setExerciseMemoSaving(false);
+    }
+  };
+
+  const handleDeleteExerciseMemo = async (id: string) => {
+    if (exerciseMemoDeleteConfirm !== id) {
+      setExerciseMemoDeleteConfirm(id);
+      return;
+    }
+    try {
+      await deleteExerciseMemo(id);
+      setExerciseMemos((prev) => prev.filter((m) => m.id !== id));
+    } catch (err) {
+      console.error("Delete exercise memo error:", err);
+    }
+    setExerciseMemoDeleteConfirm(null);
+  };
 
   const {
     timerState,
@@ -393,6 +485,13 @@ export function SetEditor({
           <div className="flex items-center gap-2">
             <Dumbbell className="h-5 w-5 text-primary" />
             <h2 className="text-lg font-bold flex-1">{exercise?.name || "운동"}</h2>
+            <button
+              className="shrink-0 active:scale-90 transition-transform"
+              onClick={openExerciseMemo}
+              data-testid="button-exercise-memo"
+            >
+              <StickyNote className="h-6 w-6 text-amber-500" />
+            </button>
             <button
               className="shrink-0 active:scale-90 transition-transform"
               onClick={() => {
@@ -709,6 +808,155 @@ export function SetEditor({
           </div>
         </div>
       )}
+
+      {exerciseMemoOpen && (
+        (exerciseMemoAdding || exerciseMemoEditing) ? (
+          <div className="fixed inset-0 z-[60] bg-background flex flex-col" data-testid="exercise-memo-edit">
+            <div className="flex items-center gap-3 px-4 py-2.5 border-b shrink-0">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => {
+                  if (exerciseMemoEditing) {
+                    setExerciseMemoEditing(null);
+                  } else {
+                    setExerciseMemoAdding(false);
+                  }
+                  setExerciseMemoContent("");
+                }}
+                data-testid="button-exercise-memo-edit-back"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+              <h1 className="text-base font-bold">
+                {exerciseMemoAdding ? "메모 추가" : "메모 수정"}
+              </h1>
+            </div>
+            <div className="flex-1 flex flex-col px-4 py-4 overflow-hidden">
+              <Textarea
+                placeholder="메모를 입력하세요..."
+                value={exerciseMemoContent}
+                onChange={(e) => setExerciseMemoContent(e.target.value)}
+                className="flex-1 resize-none text-sm scrollbar-hide"
+                style={{ maxHeight: "70vh" }}
+                data-testid="textarea-exercise-memo"
+              />
+            </div>
+            <div className="flex items-center justify-end px-4 py-3 border-t shrink-0 safe-area-bottom">
+              <Button
+                size="sm"
+                className="h-9 px-5"
+                disabled={!exerciseMemoContent.trim() || exerciseMemoSaving}
+                onClick={exerciseMemoAdding ? handleAddExerciseMemo : handleUpdateExerciseMemo}
+                data-testid="button-exercise-memo-submit"
+              >
+                {exerciseMemoSaving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : exerciseMemoAdding ? (
+                  "추가"
+                ) : (
+                  "수정"
+                )}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="fixed inset-0 z-[60] bg-background flex flex-col" data-testid="exercise-memo-screen">
+            <div className="flex items-center gap-3 px-4 py-2.5 border-b shrink-0">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => {
+                  setExerciseMemoOpen(false);
+                  setExerciseMemoDeleteConfirm(null);
+                }}
+                data-testid="button-exercise-memo-back"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+              <h1 className="text-base font-bold">운동별 메모</h1>
+            </div>
+            <div className="px-4 py-3 border-b">
+              <div className="flex items-center gap-2">
+                <Dumbbell className="h-4 w-4 text-primary" />
+                <span className="text-sm font-medium">{exercise?.name || "운동"}</span>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto scrollbar-hide">
+              <div className="px-4 py-4 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-bold" data-testid="text-exercise-memo-section">
+                    메모 목록
+                  </h2>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 px-4 text-xs gap-1.5"
+                    onClick={() => {
+                      setExerciseMemoAdding(true);
+                      setExerciseMemoContent("");
+                    }}
+                    data-testid="button-add-exercise-memo"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> 추가
+                  </Button>
+                </div>
+                {exerciseMemosLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : exerciseMemos.length === 0 ? (
+                  <Card className="p-8 text-center space-y-2">
+                    <StickyNote className="h-8 w-8 text-muted-foreground mx-auto" />
+                    <p className="text-sm text-muted-foreground">메모가 없습니다</p>
+                  </Card>
+                ) : (
+                  <div className="space-y-2">
+                    {exerciseMemos.map((m) => (
+                      <Card
+                        key={m.id}
+                        className="p-3 cursor-pointer active:bg-muted/30 transition-colors"
+                        onClick={() => {
+                          setExerciseMemoEditing(m);
+                          setExerciseMemoContent(m.content);
+                        }}
+                        data-testid={`card-exercise-memo-${m.id}`}
+                      >
+                        <p className="text-sm whitespace-pre-wrap line-clamp-3">
+                          {m.content}
+                        </p>
+                        <div className="flex items-center gap-2 mt-2">
+                          <span className="text-[10px] text-muted-foreground">
+                            {new Date(m.created_at).toLocaleDateString("ko-KR", {
+                              year: "numeric",
+                              month: "2-digit",
+                              day: "2-digit",
+                            })}
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 px-2 text-[10px] text-destructive hover:text-destructive ml-auto"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteExerciseMemo(m.id);
+                            }}
+                            data-testid={`button-delete-exercise-memo-${m.id}`}
+                          >
+                            {exerciseMemoDeleteConfirm === m.id ? "확인" : "삭제"}
+                          </Button>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      )}
     </div>
   );
 }
@@ -739,10 +987,10 @@ function SetFieldRow({
             onChange(v === "" ? null : Number(v));
           }}
         />
-        <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500/15 text-blue-600 hover:bg-blue-500/25 border-0 px-0" variant="outline" onClick={() => onAdjust(-step)}>
+        <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0" variant="outline" onClick={() => onAdjust(-step)}>
           -{step}
         </Button>
-        <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-red-500/15 text-red-600 hover:bg-red-500/25 border-0 px-0" variant="outline" onClick={() => onAdjust(step)}>
+        <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0" variant="outline" onClick={() => onAdjust(step)}>
           +{step}
         </Button>
       </div>
@@ -778,10 +1026,10 @@ function RestFieldRow({
             onChange(Number(raw));
           }}
         />
-        <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500/15 text-blue-600 hover:bg-blue-500/25 border-0 px-0" variant="outline" onClick={() => onAdjust(-30)}>
+        <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0" variant="outline" onClick={() => onAdjust(-30)}>
           -30
         </Button>
-        <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-red-500/15 text-red-600 hover:bg-red-500/25 border-0 px-0" variant="outline" onClick={() => onAdjust(30)}>
+        <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0" variant="outline" onClick={() => onAdjust(30)}>
           +30
         </Button>
       </div>

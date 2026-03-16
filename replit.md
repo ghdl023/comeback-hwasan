@@ -61,6 +61,7 @@ middleware.ts           - Next.js middleware (passthrough — auth is client-sid
 - `memos` - Daily memos (user_id, date, content, show_on_calendar, created_at)
 - `notes` - Global notes (user_id, title, content, created_at, updated_at) — date-independent free-form notes
 - `user_settings` - Per-user calendar settings (Doc ID: `{user_id}`, fields: fontSize, displayOrder, showDuration, showBodyWeight, showBodySkeletalMuscle, showBodyFat, showMemo, showTotalSets, muscleGroupDisplayMode, showQuoteIcon, quoteIntervalSeconds, quoteIconId)
+- `exercise_memos` - Per-exercise memos (user_id, exercise_id, content, created_at, updated_at)
 
 ## Muscle Groups (13)
 목, 승모근, 어깨, 가슴, 등, 삼두, 이두, 전완, 복부, 허리, 엉덩이, 하체, 종아리

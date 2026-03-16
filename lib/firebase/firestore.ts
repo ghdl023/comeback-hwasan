@@ -1,4 +1,4 @@
-import type { BodyRecord, CalendarSettings, Memo, Note, FeatureRequest, FeatureRequestStatus, BugReport, BugReportStatus } from "@/lib/types";
+import type { BodyRecord, CalendarSettings, ExerciseMemo, Memo, Note, FeatureRequest, FeatureRequestStatus, BugReport, BugReportStatus } from "@/lib/types";
 import {
   collection,
   doc,
@@ -322,14 +322,17 @@ export async function addSingleWorkoutSet(
 
 export async function addWorkoutSets(
   sets: Omit<WorkoutSet, "id" | "created_at">[]
-): Promise<void> {
+): Promise<WorkoutSet[]> {
   const now = new Date().toISOString();
   const batch = writeBatch(db);
+  const results: WorkoutSet[] = [];
   for (const s of sets) {
     const ref = doc(collection(db, "workout_sets"));
     batch.set(ref, { ...s, created_at: now });
+    results.push({ ...s, id: ref.id, created_at: now } as WorkoutSet);
   }
   await batch.commit();
+  return results;
 }
 
 function bodyRecordDocId(userId: string, date: string): string {
@@ -432,6 +435,39 @@ export async function updateMemo(
 
 export async function deleteMemo(id: string): Promise<void> {
   await deleteDoc(doc(db, "memos", id));
+}
+
+export async function getExerciseMemos(
+  userId: string,
+  exerciseId: string
+): Promise<ExerciseMemo[]> {
+  const q = query(
+    collection(db, "exercise_memos"),
+    where("user_id", "==", userId),
+    where("exercise_id", "==", exerciseId),
+    orderBy("created_at", "desc")
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => serializeDoc<ExerciseMemo>(d.id, d.data()));
+}
+
+export async function addExerciseMemo(
+  data: Omit<ExerciseMemo, "id">
+): Promise<ExerciseMemo> {
+  const docRef = await addDoc(collection(db, "exercise_memos"), data);
+  return { id: docRef.id, ...data };
+}
+
+export async function updateExerciseMemo(
+  id: string,
+  data: { content: string }
+): Promise<void> {
+  const ref = doc(db, "exercise_memos", id);
+  await updateDoc(ref, { ...data, updated_at: new Date().toISOString() });
+}
+
+export async function deleteExerciseMemo(id: string): Promise<void> {
+  await deleteDoc(doc(db, "exercise_memos", id));
 }
 
 export async function getMemosByUserMonth(

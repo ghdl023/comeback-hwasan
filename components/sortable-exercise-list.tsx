@@ -151,7 +151,7 @@ function SortableExerciseCard({
             <div className="grid grid-cols-3 gap-0 text-[10px] font-medium text-muted-foreground uppercase tracking-wider pb-1">
               <span>세트</span><span>무게 / 횟수</span><span>휴식</span>
             </div>
-            {exSets.map((s) => (
+            {[...exSets].sort((a, b) => a.set_number - b.set_number).map((s) => (
               <div key={s.id} className="grid grid-cols-3 gap-0 text-sm py-1 border-t border-muted/30" data-testid={`row-set-${s.id}`}>
                 <span className="font-mono text-xs text-muted-foreground">{s.set_number}</span>
                 <span className="text-xs">
