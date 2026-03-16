@@ -471,7 +471,7 @@ export function SetEditor({
           {dayExercises.map((de) => (
             <div key={de.exerciseId} className="flex items-center justify-center">
               {de.exerciseId === exerciseId ? (
-                <Check className="h-4 w-4 text-primary" />
+                <div className="w-3.5 h-3.5 rounded-full bg-primary" />
               ) : (
                 <Circle className="h-3.5 w-3.5 text-muted-foreground/30" />
               )}
@@ -486,12 +486,13 @@ export function SetEditor({
             <Dumbbell className="h-5 w-5 text-primary" />
             <h2 className="text-lg font-bold flex-1">{exercise?.name || "운동"}</h2>
             <button
-              className="shrink-0 active:scale-90 transition-transform"
+              className="shrink-0 active:scale-90 transition-transform w-8 h-8 rounded-md bg-amber-400 flex items-center justify-center"
               onClick={openExerciseMemo}
               data-testid="button-exercise-memo"
             >
-              <StickyNote className="h-6 w-6 text-amber-500" />
+              <StickyNote className="h-4.5 w-4.5 text-white" />
             </button>
+            <div className="w-2" />
             <button
               className="shrink-0 active:scale-90 transition-transform"
               onClick={() => {
