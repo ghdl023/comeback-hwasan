@@ -457,6 +457,9 @@ export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
   showBodyWeight: true,
   showBodySkeletalMuscle: true,
   showBodyFat: true,
+  showMemo: true,
+  showTotalSets: false,
+  muscleGroupDisplayMode: "sets",
   showQuoteIcon: true,
   quoteIntervalSeconds: 30,
   quoteIconId: "cm01",
@@ -489,6 +492,8 @@ export async function getCalendarSettings(userId: string): Promise<CalendarSetti
   const rawInterval = typeof data.quoteIntervalSeconds === "number" ? data.quoteIntervalSeconds : DEFAULT_CALENDAR_SETTINGS.quoteIntervalSeconds;
   const quoteIntervalSeconds = VALID_INTERVALS.includes(rawInterval) ? rawInterval : DEFAULT_CALENDAR_SETTINGS.quoteIntervalSeconds;
   const quoteIconId = typeof data.quoteIconId === "string" && data.quoteIconId ? data.quoteIconId : DEFAULT_CALENDAR_SETTINGS.quoteIconId;
+  const VALID_MG_MODES = ["sets", "exercises"];
+  const muscleGroupDisplayMode = VALID_MG_MODES.includes(data.muscleGroupDisplayMode) ? data.muscleGroupDisplayMode : DEFAULT_CALENDAR_SETTINGS.muscleGroupDisplayMode;
   return {
     fontSize,
     displayOrder: normalizeDisplayOrder(data.displayOrder),
@@ -496,6 +501,9 @@ export async function getCalendarSettings(userId: string): Promise<CalendarSetti
     showBodyWeight: typeof data.showBodyWeight === "boolean" ? data.showBodyWeight : DEFAULT_CALENDAR_SETTINGS.showBodyWeight,
     showBodySkeletalMuscle: typeof data.showBodySkeletalMuscle === "boolean" ? data.showBodySkeletalMuscle : DEFAULT_CALENDAR_SETTINGS.showBodySkeletalMuscle,
     showBodyFat: typeof data.showBodyFat === "boolean" ? data.showBodyFat : DEFAULT_CALENDAR_SETTINGS.showBodyFat,
+    showMemo: typeof data.showMemo === "boolean" ? data.showMemo : DEFAULT_CALENDAR_SETTINGS.showMemo,
+    showTotalSets: typeof data.showTotalSets === "boolean" ? data.showTotalSets : DEFAULT_CALENDAR_SETTINGS.showTotalSets,
+    muscleGroupDisplayMode: muscleGroupDisplayMode as CalendarSettings["muscleGroupDisplayMode"],
     showQuoteIcon: typeof data.showQuoteIcon === "boolean" ? data.showQuoteIcon : DEFAULT_CALENDAR_SETTINGS.showQuoteIcon,
     quoteIntervalSeconds,
     quoteIconId,

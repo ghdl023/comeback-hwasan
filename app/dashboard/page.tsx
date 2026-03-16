@@ -88,7 +88,7 @@ interface DayInfo {
   duration: number;
   setCount: number;
   workoutCount: number;
-  muscleGroups: { name: string; count: number }[];
+  muscleGroups: { name: string; count: number; exerciseCount: number }[];
   bodyWeight: number | null;
   bodySkeletalMuscle: number | null;
   bodyFat: number | null;
@@ -653,6 +653,8 @@ export default function DashboardPage() {
 
   const dayInfoMap = useMemo(() => {
     const map = new Map<string, DayInfo>();
+    const dayMgSets = new Map<string, Map<string, number>>();
+    const dayMgExercises = new Map<string, Map<string, Set<string>>>();
 
     workouts.forEach((w) => {
       const d = new Date(w.performed_at);
@@ -667,12 +669,14 @@ export default function DashboardPage() {
         bodyFat: null,
         memoText: null,
       };
+      if (!dayMgSets.has(key)) dayMgSets.set(key, new Map());
+      if (!dayMgExercises.has(key)) dayMgExercises.set(key, new Map());
+      const mgCounts = dayMgSets.get(key)!;
+      const mgExercises = dayMgExercises.get(key)!;
       existing.duration += w.duration_minutes || 0;
       existing.workoutCount += 1;
       const wSets = setsByWorkoutId.get(w.id) || [];
       existing.setCount += wSets.length;
-      const mgCounts = new Map<string, number>();
-      existing.muscleGroups.forEach((mg) => mgCounts.set(mg.name, mg.count));
       wSets.forEach((s) => {
         const ex = exerciseMap.get(s.exercise_id);
         if (ex?.muscle_group) {
@@ -680,10 +684,12 @@ export default function DashboardPage() {
             MUSCLE_GROUP_LABELS[ex.muscle_group as MuscleGroup] ||
             ex.muscle_group;
           mgCounts.set(label, (mgCounts.get(label) || 0) + 1);
+          if (!mgExercises.has(label)) mgExercises.set(label, new Set());
+          mgExercises.get(label)!.add(s.exercise_id);
         }
       });
       existing.muscleGroups = Array.from(mgCounts.entries()).map(
-        ([name, count]) => ({ name, count }),
+        ([name, count]) => ({ name, count, exerciseCount: mgExercises.get(name)?.size || 0 }),
       );
       map.set(key, existing);
     });
@@ -897,16 +903,16 @@ export default function DashboardPage() {
               }}
             >
               <div className="flex flex-col items-center justify-start pt-1.5 text-center border-r border-border/20">
-                <span className="text-[9px] font-semibold text-muted-foreground/80 leading-tight">
+                <span style={{ fontSize: `${Math.max(calendarSettings.fontSize + 1, 9)}px` }} className="font-semibold text-muted-foreground/80 leading-tight">
                   {week.weekNumber}주
                 </span>
                 {calendarSettings.showDuration && stats.duration > 0 && (
-                  <span className="text-[8px] text-muted-foreground/60 leading-tight mt-0.5">
+                  <span style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-muted-foreground/60 leading-tight mt-0.5">
                     {formatDuration(stats.duration)}
                   </span>
                 )}
-                {stats.setCount > 0 && (
-                  <span className="text-[8px] text-muted-foreground/60 leading-tight">
+                {calendarSettings.showTotalSets && stats.setCount > 0 && (
+                  <span style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-muted-foreground/60 leading-tight">
                     {stats.setCount}s
                   </span>
                 )}
@@ -921,7 +927,7 @@ export default function DashboardPage() {
                 return (
                   <button
                     key={`${wIdx}-${dIdx}`}
-                    className={`p-0.5 flex flex-col items-center transition-colors overflow-hidden ${sel ? "bg-primary/5" : ""} ${!isCurrentMonth ? "opacity-40" : ""}`}
+                    className={`p-0.5 flex flex-col items-center transition-colors overflow-hidden ${dIdx > 0 ? "border-l border-border/15" : ""} ${sel ? "bg-primary/5" : ""} ${!isCurrentMonth ? "opacity-40" : ""}`}
                     onClick={() => isMainPanel && handleDateClick(date)}
                     data-testid={isMainPanel ? `button-date-${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}` : undefined}
                   >
@@ -943,8 +949,8 @@ export default function DashboardPage() {
                     {info && isCurrentMonth && (
                       <div className="w-full mt-0.5 space-y-px overflow-hidden">
                         {calendarSettings.showDuration && info.duration > 0 && (
-                          <div className="bg-sky-50 dark:bg-sky-900/20 rounded-sm px-0.5 py-px">
-                            <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-sky-600 dark:text-sky-400 font-medium truncate text-left leading-tight">
+                          <div className="bg-sky-200 dark:bg-sky-800/40 rounded-sm px-0.5 py-px">
+                            <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-black dark:text-sky-200 font-medium truncate text-left leading-tight">
                               {formatDuration(info.duration)}
                             </p>
                           </div>
@@ -958,22 +964,22 @@ export default function DashboardPage() {
                             return (
                               <div key="body" className="space-y-px">
                                 {showW && (
-                                  <div className="bg-emerald-100 dark:bg-emerald-900/30 rounded-sm px-0.5 py-px">
-                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-emerald-700 dark:text-emerald-300 font-medium truncate text-left leading-tight">
+                                  <div className="bg-emerald-200 dark:bg-emerald-800/40 rounded-sm px-0.5 py-px">
+                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-black dark:text-emerald-200 font-medium truncate text-left leading-tight">
                                       체중 {info.bodyWeight}kg
                                     </p>
                                   </div>
                                 )}
                                 {showS && (
-                                  <div className="bg-emerald-100 dark:bg-emerald-900/30 rounded-sm px-0.5 py-px">
-                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-emerald-700 dark:text-emerald-300 font-medium truncate text-left leading-tight">
+                                  <div className="bg-emerald-200 dark:bg-emerald-800/40 rounded-sm px-0.5 py-px">
+                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-black dark:text-emerald-200 font-medium truncate text-left leading-tight">
                                       골격근 {info.bodySkeletalMuscle}kg
                                     </p>
                                   </div>
                                 )}
                                 {showF && (
-                                  <div className="bg-emerald-100 dark:bg-emerald-900/30 rounded-sm px-0.5 py-px">
-                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-emerald-700 dark:text-emerald-300 font-medium truncate text-left leading-tight">
+                                  <div className="bg-emerald-200 dark:bg-emerald-800/40 rounded-sm px-0.5 py-px">
+                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-black dark:text-emerald-200 font-medium truncate text-left leading-tight">
                                       체지방 {info.bodyFat}%
                                     </p>
                                   </div>
@@ -988,10 +994,10 @@ export default function DashboardPage() {
                                 {info.muscleGroups.map((mg) => (
                                   <div
                                     key={mg.name}
-                                    className="bg-sky-100 dark:bg-sky-900/30 rounded-sm px-0.5 py-px"
+                                    className="bg-sky-200 dark:bg-sky-800/40 rounded-sm px-0.5 py-px"
                                   >
-                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-sky-700 dark:text-sky-300 font-medium truncate text-left leading-tight">
-                                      {mg.name} {mg.count}
+                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-black dark:text-sky-200 font-medium truncate text-left leading-tight">
+                                      {mg.name} {calendarSettings.muscleGroupDisplayMode === "exercises" ? mg.exerciseCount : mg.count}
                                     </p>
                                   </div>
                                 ))}
@@ -999,10 +1005,10 @@ export default function DashboardPage() {
                             );
                           }
                           if (section === "memo") {
-                            if (!info.memoText) return null;
+                            if (!calendarSettings.showMemo || !info.memoText) return null;
                             return (
-                              <div key="memo" className="bg-yellow-100 dark:bg-yellow-900/30 rounded-sm px-0.5 py-px">
-                                <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-yellow-800 dark:text-yellow-300 truncate text-left leading-tight">
+                              <div key="memo" className="bg-yellow-200 dark:bg-yellow-800/40 rounded-sm px-0.5 py-px">
+                                <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-black dark:text-yellow-200 truncate text-left leading-tight">
                                   {info.memoText}
                                 </p>
                               </div>
@@ -1633,13 +1639,13 @@ export default function DashboardPage() {
       headerLeft={
         <div ref={monthPickerRef} className="relative">
           <button
-            className="flex items-center gap-1.5 text-sm font-semibold px-2 py-1 rounded-md hover:bg-muted/50 transition-colors"
+            className="flex items-center gap-1.5 text-lg font-bold px-2 py-1 rounded-md hover:bg-muted/50 transition-colors"
             onClick={() => setMonthPickerOpen(!monthPickerOpen)}
             data-testid="button-month-picker"
           >
             {year}.{String(month + 1).padStart(2, "0")}
             <ChevronRight
-              className={`h-3 w-3 text-muted-foreground transition-transform ${monthPickerOpen ? "rotate-90" : ""}`}
+              className={`h-4 w-4 text-muted-foreground transition-transform ${monthPickerOpen ? "rotate-90" : ""}`}
             />
           </button>
           {monthPickerOpen && (
@@ -1674,20 +1680,20 @@ export default function DashboardPage() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="h-9 w-9"
             onClick={() => setHistoryCalendarOpen(true)}
             data-testid="button-history-calendar"
           >
-            <CalendarDays className="h-5 w-5" />
+            <CalendarDays className="h-6 w-6" />
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="h-9 w-9"
             onClick={() => setSettingsModalOpen(true)}
             data-testid="button-settings"
           >
-            <Settings className="h-5 w-5" />
+            <Settings className="h-6 w-6" />
           </Button>
         </div>
       }

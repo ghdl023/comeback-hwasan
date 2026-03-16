@@ -182,6 +182,64 @@ export function CalendarSettingsModal({
           </div>
 
           <div className="border-t pt-4">
+            <h3 className="text-sm font-bold mb-3">캘린더 추가 표시</h3>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-foreground">운동시간</span>
+                <Switch
+                  checked={settings.showDuration}
+                  onCheckedChange={(c) => onSettingsChange({ ...settings, showDuration: c })}
+                  data-testid="toggle-show-duration"
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-foreground">메모</span>
+                <Switch
+                  checked={settings.showMemo}
+                  onCheckedChange={(c) => onSettingsChange({ ...settings, showMemo: c })}
+                  data-testid="toggle-show-memo"
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-foreground">주간 총 세트수</span>
+                <Switch
+                  checked={settings.showTotalSets}
+                  onCheckedChange={(c) => onSettingsChange({ ...settings, showTotalSets: c })}
+                  data-testid="toggle-show-total-sets"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="border-t pt-4">
+            <h3 className="text-sm font-bold mb-3">부위별 표시 숫자</h3>
+            <div className="flex gap-2">
+              <button
+                onClick={() => onSettingsChange({ ...settings, muscleGroupDisplayMode: "sets" })}
+                className={`flex-1 px-3 py-2 rounded-lg border text-sm font-medium transition-all ${
+                  settings.muscleGroupDisplayMode === "sets"
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border bg-card text-foreground"
+                }`}
+                data-testid="button-mg-mode-sets"
+              >
+                세트 수
+              </button>
+              <button
+                onClick={() => onSettingsChange({ ...settings, muscleGroupDisplayMode: "exercises" })}
+                className={`flex-1 px-3 py-2 rounded-lg border text-sm font-medium transition-all ${
+                  settings.muscleGroupDisplayMode === "exercises"
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border bg-card text-foreground"
+                }`}
+                data-testid="button-mg-mode-exercises"
+              >
+                종목 수
+              </button>
+            </div>
+          </div>
+
+          <div className="border-t pt-4">
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold">청명 아이콘 버튼 표시</span>
               <Switch

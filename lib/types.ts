@@ -162,6 +162,8 @@ export type ExerciseCategory = (typeof EXERCISE_CATEGORIES)[number];
 
 export type CalendarDisplayItem = "workout" | "body" | "memo";
 
+export type MuscleGroupDisplayMode = "sets" | "exercises";
+
 export interface CalendarSettings {
   fontSize: number;
   displayOrder: CalendarDisplayItem[];
@@ -169,6 +171,9 @@ export interface CalendarSettings {
   showBodyWeight: boolean;
   showBodySkeletalMuscle: boolean;
   showBodyFat: boolean;
+  showMemo: boolean;
+  showTotalSets: boolean;
+  muscleGroupDisplayMode: MuscleGroupDisplayMode;
   showQuoteIcon: boolean;
   quoteIntervalSeconds: number;
   quoteIconId: string;
