@@ -5,7 +5,7 @@ import { useAuth } from "@/components/auth-provider";
 import {
   getExercises,
   getExercisesByMuscleGroup,
-  getAllExercisesByCategory,
+  getExercisesByCategory,
   getChildExercises,
   getExerciseCountsByMuscleGroup,
   getExerciseCountsByCategory,
@@ -52,7 +52,7 @@ interface ExerciseSelectorProps {
   onBackRef?: React.MutableRefObject<(() => boolean) | null>;
 }
 
-type ViewLevel = "muscle_groups" | "category_exercises" | "exercises" | "sub_exercises";
+type ViewLevel = "muscle_groups" | "exercises" | "sub_exercises";
 
 interface NavigationState {
   level: ViewLevel;
@@ -82,7 +82,6 @@ export function ExerciseSelector({
   const [categoryCounts, setCategoryCounts] = useState<
     Record<string, number>
   >({});
-  const [categoryAllExercises, setCategoryAllExercises] = useState<Exercise[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -158,18 +157,18 @@ export function ExerciseSelector({
   };
 
   const handleCategoryClick = (cat: ExerciseCategory) => {
-    setNav({ level: "category_exercises" as ViewLevel, category: cat });
-    loadAllExercisesForCategory(cat);
+    setNav({ level: "exercises", category: cat });
+    loadExercisesForCategory(cat);
   };
 
-  const loadAllExercisesForCategory = async (cat: ExerciseCategory) => {
+  const loadExercisesForCategory = async (cat: ExerciseCategory) => {
     if (!user) return;
     setLoading(true);
     try {
-      const data = await getAllExercisesByCategory(user.uid, cat);
-      setCategoryAllExercises(data);
+      const data = await getExercisesByCategory(user.uid, cat);
+      setExercises(data);
     } catch {
-      setCategoryAllExercises([]);
+      setExercises([]);
     } finally {
       setLoading(false);
     }
@@ -207,7 +206,10 @@ export function ExerciseSelector({
 
   const handleBack = () => {
     if (nav.level === "sub_exercises") {
-      if (nav.muscleGroup) {
+      if (nav.category) {
+        setNav({ level: "exercises", category: nav.category });
+        loadExercisesForCategory(nav.category);
+      } else if (nav.muscleGroup) {
         setNav({ level: "exercises", muscleGroup: nav.muscleGroup });
         loadExercisesForMuscleGroup(nav.muscleGroup);
       } else {
@@ -228,7 +230,7 @@ export function ExerciseSelector({
         setSearchQuery("");
         return true;
       }
-      if (nav.level === "sub_exercises" || nav.level === "exercises" || nav.level === "category_exercises") {
+      if (nav.level === "sub_exercises" || nav.level === "exercises") {
         handleBack();
         return true;
       }
@@ -255,6 +257,9 @@ export function ExerciseSelector({
     if (nav.level === "muscle_groups") return "운동 부위 선택";
     if (nav.level === "exercises" && nav.muscleGroup) {
       return MUSCLE_GROUP_LABELS[nav.muscleGroup];
+    }
+    if (nav.level === "exercises" && nav.category) {
+      return EXERCISE_CATEGORY_LABELS[nav.category];
     }
     if (nav.level === "sub_exercises" && nav.parentExercise) {
       return nav.parentExercise.name;
@@ -336,14 +341,6 @@ export function ExerciseSelector({
             categoryCounts={categoryCounts}
             onSelect={handleMuscleGroupClick}
             onSelectCategory={handleCategoryClick}
-          />
-        ) : nav.level === "category_exercises" && !loading ? (
-          <CategoryExercisesView
-            exercises={categoryAllExercises}
-            selected={selected}
-            onSelectExercise={handleSelectExercise}
-            existingIds={existingExerciseIds}
-            categoryLabel={nav.category ? EXERCISE_CATEGORY_LABELS[nav.category] : ""}
           />
         ) : loading ? (
           <div className="flex items-center justify-center py-20">
@@ -544,150 +541,6 @@ function MuscleGroupsView({
           ))}
         </div>
       </div>
-    </div>
-  );
-}
-
-function CategoryExercisesView({
-  exercises,
-  selected,
-  onSelectExercise,
-  existingIds,
-  categoryLabel,
-}: {
-  exercises: Exercise[];
-  selected: Exercise[];
-  onSelectExercise: (ex: Exercise) => void;
-  existingIds: Set<string>;
-  categoryLabel: string;
-}) {
-  const grouped = useMemo(() => {
-    const parents = exercises.filter((e) => !e.parent_id);
-    const children = exercises.filter((e) => e.parent_id);
-    const groups: { parent: Exercise; children: Exercise[] }[] = [];
-    const standalone: Exercise[] = [];
-
-    for (const p of parents) {
-      const kids = children.filter((c) => c.parent_id === p.id);
-      if (kids.length > 0) {
-        groups.push({ parent: p, children: kids });
-      } else {
-        standalone.push(p);
-      }
-    }
-
-    const orphanChildren = children.filter(
-      (c) => !parents.some((p) => p.id === c.parent_id)
-    );
-    standalone.push(...orphanChildren);
-
-    return { groups, standalone };
-  }, [exercises]);
-
-  if (exercises.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 text-center">
-        <Dumbbell className="h-8 w-8 text-muted-foreground mb-3" />
-        <p className="text-sm text-muted-foreground">
-          {categoryLabel} 카테고리에 등록된 운동이 없습니다
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="divide-y divide-border/60">
-      {grouped.groups.map(({ parent, children }) => (
-        <div key={parent.id} className="py-2">
-          <p className="px-4 py-1.5 text-xs font-semibold text-muted-foreground">{parent.name}</p>
-          {children.map((ex) => {
-            const isSelected = selected.some((s) => s.id === ex.id);
-            const isExisting = existingIds.has(ex.id);
-            return (
-              <div key={ex.id} className="flex items-center border-b border-border/30 last:border-0">
-                <button
-                  className={`flex-1 flex items-center gap-3 px-4 py-3 text-left transition-colors ${
-                    isExisting ? "opacity-50" : "hover:bg-muted/50 active:bg-muted"
-                  }`}
-                  onClick={() => { if (!isExisting) onSelectExercise(ex); }}
-                  data-testid={`button-cat-exercise-${ex.id}`}
-                >
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{ex.name}</p>
-                  </div>
-                  {isExisting ? (
-                    <span className="text-xs text-muted-foreground shrink-0">추가됨</span>
-                  ) : isSelected ? (
-                    <Check className="h-4 w-4 text-primary shrink-0" />
-                  ) : null}
-                </button>
-                {!isExisting && (
-                  <button
-                    className={`px-4 py-3.5 shrink-0 transition-colors ${
-                      isSelected ? "text-primary" : "text-muted-foreground"
-                    }`}
-                    onClick={() => onSelectExercise(ex)}
-                    data-testid={`button-toggle-cat-exercise-${ex.id}`}
-                  >
-                    {isSelected ? (
-                      <Check className="h-5 w-5" />
-                    ) : (
-                      <Plus className="h-5 w-5" />
-                    )}
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ))}
-
-      {grouped.standalone.length > 0 && (
-        <div className="py-2">
-          {grouped.groups.length > 0 && (
-            <p className="px-4 py-1.5 text-xs font-semibold text-muted-foreground">기타</p>
-          )}
-          {grouped.standalone.map((ex) => {
-            const isSelected = selected.some((s) => s.id === ex.id);
-            const isExisting = existingIds.has(ex.id);
-            return (
-              <div key={ex.id} className="flex items-center border-b border-border/30 last:border-0">
-                <button
-                  className={`flex-1 flex items-center gap-3 px-4 py-3 text-left transition-colors ${
-                    isExisting ? "opacity-50" : "hover:bg-muted/50 active:bg-muted"
-                  }`}
-                  onClick={() => { if (!isExisting) onSelectExercise(ex); }}
-                  data-testid={`button-cat-exercise-${ex.id}`}
-                >
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{ex.name}</p>
-                  </div>
-                  {isExisting ? (
-                    <span className="text-xs text-muted-foreground shrink-0">추가됨</span>
-                  ) : isSelected ? (
-                    <Check className="h-4 w-4 text-primary shrink-0" />
-                  ) : null}
-                </button>
-                {!isExisting && (
-                  <button
-                    className={`px-4 py-3.5 shrink-0 transition-colors ${
-                      isSelected ? "text-primary" : "text-muted-foreground"
-                    }`}
-                    onClick={() => onSelectExercise(ex)}
-                    data-testid={`button-toggle-cat-exercise-${ex.id}`}
-                  >
-                    {isSelected ? (
-                      <Check className="h-5 w-5" />
-                    ) : (
-                      <Plus className="h-5 w-5" />
-                    )}
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }
