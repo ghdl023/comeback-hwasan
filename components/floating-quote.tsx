@@ -1,15 +1,45 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { getCalendarSettings, saveCalendarSettings } from "@/lib/firebase/firestore";
 import { getQuoteIconSrc } from "@/lib/types";
 import { X } from "lucide-react";
+import Snowfall from "react-snowfall";
 
 const ICON_SIZE = 64;
 const AUTO_DISMISS_MS = 10000;
 const BUBBLE_MAX_W = 240;
 const LONG_PRESS_MS = 600;
+
+function createPetalImages(): HTMLImageElement[] {
+  if (typeof window === "undefined") return [];
+  const colors = [
+    "rgba(255, 182, 193, 0.85)",
+    "rgba(255, 192, 203, 0.80)",
+    "rgba(255, 160, 180, 0.75)",
+    "rgba(248, 200, 220, 0.80)",
+    "rgba(255, 175, 190, 0.70)",
+  ];
+  return colors.map((color) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 18;
+    canvas.height = 18;
+    const ctx = canvas.getContext("2d")!;
+    ctx.beginPath();
+    ctx.moveTo(9, 2);
+    ctx.bezierCurveTo(5, 0, 0, 4, 3, 10);
+    ctx.bezierCurveTo(5, 14, 9, 16, 9, 16);
+    ctx.bezierCurveTo(9, 16, 13, 14, 15, 10);
+    ctx.bezierCurveTo(18, 4, 13, 0, 9, 2);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    const img = new Image();
+    img.src = canvas.toDataURL();
+    return img;
+  });
+}
 
 export function FloatingQuote() {
   const { user } = useAuth();
@@ -239,6 +269,11 @@ export function FloatingQuote() {
     [handleIconTap, clearLongPress, showCloseBtn],
   );
 
+  const petalImages = useMemo(() => {
+    if (!mounted) return [];
+    return createPetalImages();
+  }, [mounted]);
+
   if (!mounted || !user || position.x === -1 || hidden) return null;
 
   const bubbleLeft = Math.max(
@@ -250,6 +285,22 @@ export function FloatingQuote() {
 
   return (
     <>
+      {visible && currentQuote && petalImages.length > 0 && (
+        <div
+          className={`fixed inset-0 z-[48] pointer-events-none transition-opacity duration-500 ${fadeOut ? "opacity-0" : "opacity-100"}`}
+        >
+          <Snowfall
+            snowflakeCount={35}
+            radius={[4, 10]}
+            speed={[0.5, 2.0]}
+            wind={[-0.5, 1.5]}
+            rotationSpeed={[-1, 1]}
+            images={petalImages}
+            style={{ width: "100%", height: "100%", position: "absolute" }}
+          />
+        </div>
+      )}
+
       {visible && currentQuote && (
         <div
           className={`fixed z-[49] transition-opacity duration-400 ${fadeOut ? "opacity-0" : "opacity-100"}`}
