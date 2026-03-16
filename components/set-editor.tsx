@@ -38,6 +38,7 @@ import {
   StickyNote,
 } from "lucide-react";
 import { SiYoutube } from "react-icons/si";
+import { FloatingTimer } from "@/components/floating-timer";
 
 interface DayExerciseInfo {
   exerciseId: string;
@@ -1002,6 +1003,16 @@ export function SetEditor({
             </div>
           </div>
         )
+      )}
+
+      {!isTimerForThisExercise && timerState.mode === "running" && timerTarget && (
+        <FloatingTimer
+          onNavigate={() => {
+            if (onSwitchExercise && timerTarget.exerciseId) {
+              onSwitchExercise(timerTarget.exerciseId);
+            }
+          }}
+        />
       )}
     </div>
   );
