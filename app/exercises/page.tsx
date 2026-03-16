@@ -8,7 +8,7 @@ import {
   deleteExercise,
 } from "@/lib/firebase/firestore";
 import type { Exercise, MuscleGroup, SetFieldType } from "@/lib/types";
-import { EXERCISE_CATEGORIES, EXERCISE_CATEGORY_LABELS, MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, SET_FIELD_LABELS, DEFAULT_SET_FIELDS } from "@/lib/types";
+import { EXERCISE_CATEGORIES, EXERCISE_CATEGORY_LABELS, MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, SET_FIELD_LABELS, DEFAULT_SET_FIELDS, getCategoryLabel } from "@/lib/types";
 import type { ExerciseCategory } from "@/lib/types";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -132,7 +132,7 @@ export default function ExercisesPage() {
   const startEdit = (ex: Exercise) => {
     setEditingId(ex.id);
     setEditName(ex.name);
-    setEditCategory(ex.category);
+    setEditCategory(ex.category || "system");
     setEditMuscle(ex.muscle_group || "");
     setEditSetFields(ex.set_fields?.length > 0 ? [...ex.set_fields] : [...DEFAULT_SET_FIELDS]);
   };
@@ -194,7 +194,8 @@ export default function ExercisesPage() {
       .toLowerCase()
       .includes(search.toLowerCase());
     const matchCategory =
-      filterCategory === "all" || ex.category === filterCategory;
+      filterCategory === "all" || 
+      (filterCategory === "system" ? (!ex.category || ex.category === "system") : ex.category === filterCategory);
     const matchMuscle =
       filterMuscle === "all" || ex.muscle_group === filterMuscle;
     return matchSearch && matchCategory && matchMuscle;
@@ -474,7 +475,7 @@ export default function ExercisesPage() {
                     <div className="flex items-center gap-2 min-w-0 flex-wrap">
                       <p className="text-sm font-medium">{ex.name}</p>
                       <Badge variant="secondary" className="text-[10px] h-5">
-                        {EXERCISE_CATEGORY_LABELS[ex.category as ExerciseCategory] || ex.category}
+                        {getCategoryLabel(ex.category)}
                       </Badge>
                       {ex.muscle_group && (
                         <Badge variant="outline" className="text-[10px] h-5">

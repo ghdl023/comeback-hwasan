@@ -201,6 +201,11 @@ export const EXERCISE_CATEGORY_LABELS: Record<ExerciseCategory, string> = {
   stretching: "스트레칭",
 };
 
+export function getCategoryLabel(category: string | null | undefined): string {
+  if (!category || category === "system") return EXERCISE_CATEGORY_LABELS.system;
+  return EXERCISE_CATEGORY_LABELS[category as ExerciseCategory] || category;
+}
+
 export type CalendarDisplayItem = "workout" | "body" | "memo";
 
 export type MuscleGroupDisplayMode = "sets" | "exercises";

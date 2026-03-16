@@ -206,9 +206,8 @@ export async function getExerciseCountsByCategory(
   const counts: Record<string, number> = {};
   snap.docs.forEach((d) => {
     const cat = d.data().category;
-    if (cat) {
-      counts[cat] = (counts[cat] || 0) + 1;
-    }
+    const normalizedCat = (!cat || cat === "system") ? "system" : cat;
+    counts[normalizedCat] = (counts[normalizedCat] || 0) + 1;
   });
   return counts;
 }
