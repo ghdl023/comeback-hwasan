@@ -11,7 +11,7 @@ import { updateUserPassword } from "@/lib/firebase/firestore";
 import { DEFAULT_PASSWORD } from "@/lib/types";
 
 export default function LoginPage() {
-  const { user, appUser, loading, signInWithEmail, completePasswordChange } = useAuth();
+  const { user, appUser, loading, signInWithEmail, completePasswordChange, skipPasswordChange } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,8 +28,12 @@ export default function LoginPage() {
   const [changingPassword, setChangingPassword] = useState(false);
 
   useEffect(() => {
-    if (!loading && user && appUser && !appUser.must_change_password) {
-      router.replace("/dashboard");
+    if (!loading && user && appUser) {
+      if (appUser.must_change_password) {
+        setMustChangePassword(true);
+      } else {
+        router.replace("/dashboard");
+      }
     }
   }, [user, appUser, loading, router]);
 
@@ -61,6 +65,11 @@ export default function LoginPage() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSkipPasswordChange = () => {
+    skipPasswordChange(autoLogin);
+    router.replace("/dashboard");
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
@@ -189,6 +198,16 @@ export default function LoginPage() {
               )}
             </Button>
           </form>
+
+          <Button
+            variant="ghost"
+            className="w-full text-muted-foreground"
+            size="sm"
+            onClick={handleSkipPasswordChange}
+            data-testid="button-skip-password-change"
+          >
+            다음에 변경하기
+          </Button>
 
           <p className="text-[11px] text-muted-foreground">
             6자 이상, 초기 비밀번호와 다른 비밀번호를 입력해주세요.

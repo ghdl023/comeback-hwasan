@@ -26,6 +26,7 @@ interface AuthContextType {
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string, autoLogin: boolean) => Promise<AppUser>;
   completePasswordChange: (autoLogin: boolean) => void;
+  skipPasswordChange: (autoLogin: boolean) => void;
   signOut: () => Promise<void>;
 }
 
@@ -37,6 +38,7 @@ const AuthContext = createContext<AuthContextType>({
   signInWithGoogle: async () => {},
   signInWithEmail: (async () => { throw new Error("not ready"); }) as unknown as AuthContextType["signInWithEmail"],
   completePasswordChange: () => {},
+  skipPasswordChange: () => {},
   signOut: async () => {},
 });
 
@@ -102,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const savedUid = getSavedAuth();
     if (savedUid) {
       getUser(savedUid).then((u) => {
-        if (u && u.is_active !== false && !u.must_change_password) {
+        if (u && u.is_active !== false) {
           const mockUser = {
             uid: u.uid,
             email: u.email,
@@ -217,6 +219,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [appUser]);
 
+  const skipPasswordChange = useCallback((autoLogin: boolean) => {
+    if (appUser) {
+      saveAuth(appUser.uid, autoLogin);
+    }
+  }, [appUser]);
+
   const signOut = useCallback(async () => {
     setUser(null);
     setAppUser(null);
@@ -228,7 +236,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, appUser, idToken, loading, signInWithGoogle, signInWithEmail, completePasswordChange, signOut }}>
+    <AuthContext.Provider value={{ user, appUser, idToken, loading, signInWithGoogle, signInWithEmail, completePasswordChange, skipPasswordChange, signOut }}>
       {children}
     </AuthContext.Provider>
   );
