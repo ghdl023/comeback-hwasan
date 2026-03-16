@@ -198,6 +198,18 @@ export async function getAllExercisesByCategory(
   userId: string,
   category: string
 ): Promise<Exercise[]> {
+  if (category === "system") {
+    const q = query(
+      collection(db, "exercises"),
+      where("user_id", "in", [userId, "system"]),
+    );
+    const snap = await getDocs(q);
+    const results = snap.docs
+      .map((d) => normalizeExercise(serializeDoc<Exercise>(d.id, d.data())))
+      .filter((e) => !e.category || e.category === "system");
+    results.sort((a, b) => a.name.localeCompare(b.name));
+    return results;
+  }
   const q = query(
     collection(db, "exercises"),
     where("user_id", "in", [userId, "system"]),

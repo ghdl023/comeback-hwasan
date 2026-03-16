@@ -5,7 +5,6 @@ import { useAuth } from "@/components/auth-provider";
 import {
   getExercises,
   getExercisesByMuscleGroup,
-  getExercisesByCategory,
   getAllExercisesByCategory,
   getChildExercises,
   getExerciseCountsByMuscleGroup,
@@ -53,14 +52,13 @@ interface ExerciseSelectorProps {
   onBackRef?: React.MutableRefObject<(() => boolean) | null>;
 }
 
-type ViewLevel = "muscle_groups" | "system_muscle_groups" | "category_exercises" | "exercises" | "sub_exercises";
+type ViewLevel = "muscle_groups" | "category_exercises" | "exercises" | "sub_exercises";
 
 interface NavigationState {
   level: ViewLevel;
   muscleGroup?: MuscleGroup;
   category?: ExerciseCategory;
   parentExercise?: Exercise;
-  fromSystem?: boolean;
 }
 
 export function ExerciseSelector({
@@ -154,33 +152,14 @@ export function ExerciseSelector({
     }
   };
 
-  const loadExercisesForCategory = async (cat: ExerciseCategory) => {
-    if (!user) return;
-    setLoading(true);
-    try {
-      const data = await getExercisesByCategory(user.uid, cat);
-      setExercises(data);
-    } catch {
-      setExercises([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleMuscleGroupClick = (mg: MuscleGroup) => {
-    const isFromSystem = nav.level === "system_muscle_groups";
-    setNav({ level: "exercises", muscleGroup: mg, fromSystem: isFromSystem });
+    setNav({ level: "exercises", muscleGroup: mg });
     loadExercisesForMuscleGroup(mg);
   };
 
   const handleCategoryClick = (cat: ExerciseCategory) => {
-    if (cat === "system") {
-      setNav({ level: "system_muscle_groups" as ViewLevel });
-      loadMuscleGroupCounts();
-    } else {
-      setNav({ level: "category_exercises" as ViewLevel, category: cat });
-      loadAllExercisesForCategory(cat);
-    }
+    setNav({ level: "category_exercises" as ViewLevel, category: cat });
+    loadAllExercisesForCategory(cat);
   };
 
   const loadAllExercisesForCategory = async (cat: ExerciseCategory) => {
@@ -202,7 +181,6 @@ export function ExerciseSelector({
       muscleGroup: nav.muscleGroup,
       category: nav.category,
       parentExercise: exercise,
-      fromSystem: nav.fromSystem,
     });
     loadChildExercises(exercise);
   };
@@ -229,18 +207,13 @@ export function ExerciseSelector({
 
   const handleBack = () => {
     if (nav.level === "sub_exercises") {
-      if (nav.category) {
-        setNav({ level: "exercises", category: nav.category });
-        loadExercisesForCategory(nav.category);
-      } else if (nav.muscleGroup) {
-        setNav({ level: "exercises", muscleGroup: nav.muscleGroup, fromSystem: nav.fromSystem });
+      if (nav.muscleGroup) {
+        setNav({ level: "exercises", muscleGroup: nav.muscleGroup });
         loadExercisesForMuscleGroup(nav.muscleGroup);
       } else {
         setNav({ level: "muscle_groups" });
         setExercises([]);
       }
-    } else if (nav.level === "exercises" && nav.fromSystem) {
-      setNav({ level: "system_muscle_groups" as ViewLevel });
     } else {
       setNav({ level: "muscle_groups" });
       setExercises([]);
@@ -255,7 +228,7 @@ export function ExerciseSelector({
         setSearchQuery("");
         return true;
       }
-      if (nav.level === "sub_exercises" || nav.level === "exercises" || nav.level === "system_muscle_groups" || nav.level === "category_exercises") {
+      if (nav.level === "sub_exercises" || nav.level === "exercises" || nav.level === "category_exercises") {
         handleBack();
         return true;
       }
@@ -363,11 +336,6 @@ export function ExerciseSelector({
             categoryCounts={categoryCounts}
             onSelect={handleMuscleGroupClick}
             onSelectCategory={handleCategoryClick}
-          />
-        ) : nav.level === "system_muscle_groups" ? (
-          <SystemMuscleGroupsView
-            counts={muscleGroupCounts}
-            onSelect={handleMuscleGroupClick}
           />
         ) : nav.level === "category_exercises" && !loading ? (
           <CategoryExercisesView
@@ -576,43 +544,6 @@ function MuscleGroupsView({
           ))}
         </div>
       </div>
-    </div>
-  );
-}
-
-function SystemMuscleGroupsView({
-  counts,
-  onSelect,
-}: {
-  counts: Record<string, number>;
-  onSelect: (mg: MuscleGroup) => void;
-}) {
-  return (
-    <div className="p-4 grid grid-cols-3 gap-3">
-      {MUSCLE_GROUPS.map((mg) => (
-        <button
-          key={mg}
-          className="flex flex-col items-center gap-2 p-3.5 rounded-xl border border-border/60 bg-card shadow-sm hover:shadow-md hover:border-primary/30 active:bg-muted transition-all text-center"
-          onClick={() => onSelect(mg)}
-          data-testid={`button-system-muscle-group-${mg}`}
-        >
-          <div className="flex items-center justify-center w-14 h-14 rounded-xl bg-primary/10 shrink-0 overflow-hidden">
-            <img
-              src={MUSCLE_GROUP_ICONS[mg]}
-              alt={MUSCLE_GROUP_LABELS[mg]}
-              className="w-10 h-10 object-contain"
-            />
-          </div>
-          <div>
-            <p className="font-medium text-sm leading-tight">
-              {MUSCLE_GROUP_LABELS[mg]}
-            </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {counts[mg] || 0}개
-            </p>
-          </div>
-        </button>
-      ))}
     </div>
   );
 }
