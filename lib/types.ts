@@ -32,6 +32,28 @@ export interface AppUser {
   last_login_at: string;
 }
 
+export type SetFieldType = "weight" | "reps" | "rest_seconds" | "speed" | "duration_seconds" | "incline";
+
+export const SET_FIELD_LABELS: Record<SetFieldType, string> = {
+  weight: "무게 (kg)",
+  reps: "횟수",
+  rest_seconds: "휴식",
+  speed: "속도 (km/h)",
+  duration_seconds: "시간",
+  incline: "경사 (%)",
+};
+
+export const SET_FIELD_STEPS: Record<SetFieldType, number> = {
+  weight: 5,
+  reps: 1,
+  rest_seconds: 30,
+  speed: 0.5,
+  duration_seconds: 30,
+  incline: 1,
+};
+
+export const DEFAULT_SET_FIELDS: SetFieldType[] = ["weight", "reps", "rest_seconds"];
+
 export interface Exercise {
   id: string;
   user_id: string;
@@ -39,6 +61,7 @@ export interface Exercise {
   category: string;
   muscle_group: string | null;
   parent_id: string | null;
+  set_fields: SetFieldType[];
   created_at: string;
 }
 
@@ -61,6 +84,9 @@ export interface WorkoutSet {
   reps: number | null;
   weight: number | null;
   rest_seconds: number | null;
+  speed: number | null;
+  duration_seconds: number | null;
+  incline: number | null;
   completed: boolean;
   created_at: string;
 }

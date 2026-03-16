@@ -54,8 +54,9 @@ middleware.ts           - Next.js middleware (passthrough — auth is client-sid
   - `user_id: "system"` for system-wide exercises visible to all users
   - `user_id: <uid>` for user-created custom exercises
   - All exercise queries fetch both system + user exercises via `where("user_id", "in", [userId, "system"])`
+  - `set_fields` array defines per-exercise set configuration fields: `weight`, `reps`, `rest_seconds`, `speed`, `duration_seconds`, `incline` (defaults to `["weight", "reps", "rest_seconds"]`)
 - `workouts` - Workout sessions (user_id, title, performed_at, duration_minutes, notes, created_at)
-- `workout_sets` - Sets within workouts (workout_id, exercise_id, set_number, reps, weight, created_at)
+- `workout_sets` - Sets within workouts (workout_id, exercise_id, set_number, reps, weight, rest_seconds, speed, duration_seconds, incline, completed, created_at)
 - `body_records` - Daily body measurements (user_id, date, weight, skeletal_muscle, body_fat, created_at)
   - Doc ID: `{user_id}_{date}` for deterministic upsert (no duplicates)
 - `memos` - Daily memos (user_id, date, content, show_on_calendar, created_at)

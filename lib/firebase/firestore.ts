@@ -17,7 +17,8 @@ import {
   type DocumentData,
 } from "firebase/firestore";
 import { db } from "./config";
-import type { AppUser, Exercise, Workout, WorkoutSet } from "@/lib/types";
+import type { AppUser, Exercise, SetFieldType, Workout, WorkoutSet } from "@/lib/types";
+import { DEFAULT_SET_FIELDS } from "@/lib/types";
 
 function serializeDoc<T>(id: string, data: DocumentData): T {
   const serialized: Record<string, unknown> = { id };
@@ -100,13 +101,29 @@ export async function updateUserRole(uid: string, role: "user" | "super_admin"):
   await updateDoc(ref, { role });
 }
 
+function normalizeExercise(ex: Exercise): Exercise {
+  return {
+    ...ex,
+    set_fields: (ex.set_fields && ex.set_fields.length > 0) ? ex.set_fields : [...DEFAULT_SET_FIELDS],
+  };
+}
+
+function normalizeWorkoutSet(ws: WorkoutSet): WorkoutSet {
+  return {
+    ...ws,
+    speed: ws.speed ?? null,
+    duration_seconds: ws.duration_seconds ?? null,
+    incline: ws.incline ?? null,
+  };
+}
+
 export async function getExercises(userId: string): Promise<Exercise[]> {
   const q = query(
     collection(db, "exercises"),
     where("user_id", "in", [userId, "system"])
   );
   const snap = await getDocs(q);
-  const results = snap.docs.map((d) => serializeDoc<Exercise>(d.id, d.data()));
+  const results = snap.docs.map((d) => normalizeExercise(serializeDoc<Exercise>(d.id, d.data())));
   results.sort((a, b) => a.name.localeCompare(b.name));
   return results;
 }
@@ -122,7 +139,7 @@ export async function getExercisesByMuscleGroup(
     where("parent_id", "==", null)
   );
   const snap = await getDocs(q);
-  const results = snap.docs.map((d) => serializeDoc<Exercise>(d.id, d.data()));
+  const results = snap.docs.map((d) => normalizeExercise(serializeDoc<Exercise>(d.id, d.data())));
   results.sort((a, b) => a.name.localeCompare(b.name));
   return results;
 }
@@ -137,7 +154,7 @@ export async function getChildExercises(
     where("parent_id", "==", parentId)
   );
   const snap = await getDocs(q);
-  const results = snap.docs.map((d) => serializeDoc<Exercise>(d.id, d.data()));
+  const results = snap.docs.map((d) => normalizeExercise(serializeDoc<Exercise>(d.id, d.data())));
   results.sort((a, b) => a.name.localeCompare(b.name));
   return results;
 }
@@ -165,22 +182,24 @@ export async function addExercise(
   data: Omit<Exercise, "id" | "created_at">
 ): Promise<Exercise> {
   const now = new Date().toISOString();
+  const setFields = data.set_fields && data.set_fields.length > 0 ? data.set_fields : [...DEFAULT_SET_FIELDS];
   const docRef = await addDoc(collection(db, "exercises"), {
     ...data,
     parent_id: data.parent_id ?? null,
+    set_fields: setFields,
     created_at: now,
   });
-  return { id: docRef.id, ...data, parent_id: data.parent_id ?? null, created_at: now } as Exercise;
+  return { id: docRef.id, ...data, parent_id: data.parent_id ?? null, set_fields: setFields, created_at: now } as Exercise;
 }
 
 export async function updateExercise(
   id: string,
-  data: Partial<Pick<Exercise, "name" | "category" | "muscle_group">>
+  data: Partial<Pick<Exercise, "name" | "category" | "muscle_group" | "set_fields">>
 ): Promise<Exercise> {
   const ref = doc(db, "exercises", id);
   await updateDoc(ref, data);
   const snap = await getDoc(ref);
-  return serializeDoc<Exercise>(snap.id, snap.data()!);
+  return normalizeExercise(serializeDoc<Exercise>(snap.id, snap.data()!));
 }
 
 export async function deleteExercise(id: string): Promise<void> {
@@ -273,7 +292,7 @@ export async function getWorkoutSets(workoutId: string): Promise<WorkoutSet[]> {
     orderBy("set_number")
   );
   const snap = await getDocs(q);
-  return snap.docs.map((d) => serializeDoc<WorkoutSet>(d.id, d.data()));
+  return snap.docs.map((d) => normalizeWorkoutSet(serializeDoc<WorkoutSet>(d.id, d.data())));
 }
 
 export async function getWorkoutSetsByUser(userId: string): Promise<WorkoutSet[]> {
@@ -291,7 +310,7 @@ export async function getWorkoutSetsByUser(userId: string): Promise<WorkoutSet[]
     );
     const snap = await getDocs(q);
     snap.docs.forEach((d) =>
-      allSets.push(serializeDoc<WorkoutSet>(d.id, d.data()))
+      allSets.push(normalizeWorkoutSet(serializeDoc<WorkoutSet>(d.id, d.data())))
     );
   }
   return allSets;
@@ -299,7 +318,7 @@ export async function getWorkoutSetsByUser(userId: string): Promise<WorkoutSet[]
 
 export async function updateWorkoutSet(
   id: string,
-  data: Partial<Pick<WorkoutSet, "weight" | "reps" | "rest_seconds" | "completed" | "set_number">>
+  data: Partial<Pick<WorkoutSet, "weight" | "reps" | "rest_seconds" | "speed" | "duration_seconds" | "incline" | "completed" | "set_number">>
 ): Promise<void> {
   const ref = doc(db, "workout_sets", id);
   await updateDoc(ref, data);

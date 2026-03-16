@@ -7,8 +7,8 @@ import {
   updateExercise,
   deleteExercise,
 } from "@/lib/firebase/firestore";
-import type { Exercise, MuscleGroup } from "@/lib/types";
-import { EXERCISE_CATEGORIES, MUSCLE_GROUPS, MUSCLE_GROUP_LABELS } from "@/lib/types";
+import type { Exercise, MuscleGroup, SetFieldType } from "@/lib/types";
+import { EXERCISE_CATEGORIES, MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, SET_FIELD_LABELS, DEFAULT_SET_FIELDS } from "@/lib/types";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
@@ -33,7 +33,10 @@ import {
   Pencil,
   Check,
   X,
+  Settings2,
 } from "lucide-react";
+
+const ALL_SET_FIELDS: SetFieldType[] = ["weight", "reps", "rest_seconds", "speed", "duration_seconds", "incline"];
 
 export default function ExercisesPage() {
   const { user, appUser } = useAuth();
@@ -50,11 +53,13 @@ export default function ExercisesPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterCategory, setFilterCategory] = useState("all");
+  const [filterMuscle, setFilterMuscle] = useState("all");
 
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [category, setCategory] = useState("barbell");
   const [muscleGroup, setMuscleGroup] = useState("");
+  const [newSetFields, setNewSetFields] = useState<SetFieldType[]>([...DEFAULT_SET_FIELDS]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -62,7 +67,10 @@ export default function ExercisesPage() {
   const [editName, setEditName] = useState("");
   const [editCategory, setEditCategory] = useState("");
   const [editMuscle, setEditMuscle] = useState("");
+  const [editSetFields, setEditSetFields] = useState<SetFieldType[]>([]);
   const [updating, setUpdating] = useState(false);
+
+  const [setFieldsEditId, setSetFieldsEditId] = useState<string | null>(null);
 
   const fetchExercises = useCallback(async () => {
     if (!user) return;
@@ -85,6 +93,10 @@ export default function ExercisesPage() {
       setError("운동 이름을 입력해주세요.");
       return;
     }
+    if (newSetFields.length === 0) {
+      setError("세트 항목을 1개 이상 선택해주세요.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -94,6 +106,7 @@ export default function ExercisesPage() {
         category,
         muscle_group: muscleGroup || null,
         parent_id: null,
+        set_fields: newSetFields,
       });
       setExercises((prev) =>
         [...prev, data].sort((a, b) => a.name.localeCompare(b.name))
@@ -101,6 +114,7 @@ export default function ExercisesPage() {
       setName("");
       setCategory("barbell");
       setMuscleGroup("");
+      setNewSetFields([...DEFAULT_SET_FIELDS]);
       setShowForm(false);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "운동 추가에 실패했습니다");
@@ -119,6 +133,7 @@ export default function ExercisesPage() {
     setEditName(ex.name);
     setEditCategory(ex.category);
     setEditMuscle(ex.muscle_group || "");
+    setEditSetFields(ex.set_fields?.length > 0 ? [...ex.set_fields] : [...DEFAULT_SET_FIELDS]);
   };
 
   const cancelEdit = () => {
@@ -126,16 +141,22 @@ export default function ExercisesPage() {
     setEditName("");
     setEditCategory("");
     setEditMuscle("");
+    setEditSetFields([]);
   };
 
   const saveEdit = async () => {
     if (!editName.trim() || !editingId) return;
+    if (editSetFields.length === 0) {
+      setError("세트 항목을 1개 이상 선택해주세요.");
+      return;
+    }
     setUpdating(true);
     try {
       const data = await updateExercise(editingId, {
         name: editName.trim(),
         category: editCategory,
         muscle_group: editMuscle || null,
+        set_fields: editSetFields,
       });
       setExercises((prev) =>
         prev
@@ -149,13 +170,33 @@ export default function ExercisesPage() {
     setUpdating(false);
   };
 
+  const handleSetFieldsQuickSave = async (exId: string, fields: SetFieldType[]) => {
+    if (fields.length === 0) return;
+    try {
+      const data = await updateExercise(exId, { set_fields: fields });
+      setExercises((prev) => prev.map((e) => (e.id === exId ? data : e)));
+      setSetFieldsEditId(null);
+    } catch (err) {
+      console.error("Set fields update error:", err);
+    }
+  };
+
+  const toggleSetField = (fields: SetFieldType[], field: SetFieldType): SetFieldType[] => {
+    if (fields.includes(field)) {
+      return fields.filter((f) => f !== field);
+    }
+    return [...fields, field];
+  };
+
   const filtered = exercises.filter((ex) => {
     const matchSearch = ex.name
       .toLowerCase()
       .includes(search.toLowerCase());
     const matchCategory =
       filterCategory === "all" || ex.category === filterCategory;
-    return matchSearch && matchCategory;
+    const matchMuscle =
+      filterMuscle === "all" || ex.muscle_group === filterMuscle;
+    return matchSearch && matchCategory && matchMuscle;
   });
 
   if (loading || !appUser) {
@@ -170,6 +211,35 @@ export default function ExercisesPage() {
     return null;
   }
 
+  const SetFieldSelector = ({
+    selected,
+    onChange,
+  }: {
+    selected: SetFieldType[];
+    onChange: (fields: SetFieldType[]) => void;
+  }) => (
+    <div className="flex flex-wrap gap-1.5">
+      {ALL_SET_FIELDS.map((f) => {
+        const isSelected = selected.includes(f);
+        return (
+          <button
+            key={f}
+            type="button"
+            className={`px-2.5 py-1 text-[11px] rounded-md border transition-colors ${
+              isSelected
+                ? "bg-primary text-primary-foreground border-primary"
+                : "border-border text-muted-foreground hover:bg-muted/50"
+            }`}
+            onClick={() => onChange(toggleSetField(selected, f))}
+            data-testid={`toggle-field-${f}`}
+          >
+            {SET_FIELD_LABELS[f]}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <AppShell
       headerCenter={<span className="text-sm font-semibold">운동목록</span>}
@@ -177,7 +247,7 @@ export default function ExercisesPage() {
     <div className="mx-auto max-w-lg md:max-w-4xl px-4 py-4 md:py-8 space-y-4 md:space-y-6 pb-8 overflow-y-auto flex-1">
       <div className="flex items-center justify-between gap-3">
         <p className="text-muted-foreground text-xs md:text-sm" data-testid="text-exercises-title">
-          총 {exercises.length}개 운동
+          총 {exercises.length}개 운동 (필터: {filtered.length}개)
         </p>
         <Button
           size="sm"
@@ -242,6 +312,10 @@ export default function ExercisesPage() {
                 </Select>
               </div>
             </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">세트 설정 항목</Label>
+              <SetFieldSelector selected={newSetFields} onChange={setNewSetFields} />
+            </div>
           </div>
           <div className="flex gap-2">
             <Button
@@ -278,7 +352,7 @@ export default function ExercisesPage() {
           />
         </div>
         <Select value={filterCategory} onValueChange={setFilterCategory}>
-          <SelectTrigger className="w-[110px] md:w-[150px] h-9 text-sm" data-testid="select-filter-category">
+          <SelectTrigger className="w-[100px] h-9 text-sm" data-testid="select-filter-category">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -286,6 +360,19 @@ export default function ExercisesPage() {
             {EXERCISE_CATEGORIES.map((c) => (
               <SelectItem key={c} value={c}>
                 {c.charAt(0).toUpperCase() + c.slice(1)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={filterMuscle} onValueChange={setFilterMuscle}>
+          <SelectTrigger className="w-[90px] h-9 text-sm" data-testid="select-filter-muscle">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">전체 부위</SelectItem>
+            {MUSCLE_GROUPS.map((m) => (
+              <SelectItem key={m} value={m}>
+                {MUSCLE_GROUP_LABELS[m]}
               </SelectItem>
             ))}
           </SelectContent>
@@ -349,6 +436,10 @@ export default function ExercisesPage() {
                       </SelectContent>
                     </Select>
                   </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">세트 설정 항목</Label>
+                    <SetFieldSelector selected={editSetFields} onChange={setEditSetFields} />
+                  </div>
                   <div className="flex gap-2">
                     <Button
                       size="sm"
@@ -377,38 +468,65 @@ export default function ExercisesPage() {
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                    <p className="text-sm font-medium">{ex.name}</p>
-                    <Badge variant="secondary" className="text-[10px] h-5">
-                      {ex.category}
-                    </Badge>
-                    {ex.muscle_group && (
-                      <Badge variant="outline" className="text-[10px] h-5">
-                        {MUSCLE_GROUP_LABELS[ex.muscle_group as MuscleGroup] || ex.muscle_group}
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                      <p className="text-sm font-medium">{ex.name}</p>
+                      <Badge variant="secondary" className="text-[10px] h-5">
+                        {ex.category}
                       </Badge>
-                    )}
+                      {ex.muscle_group && (
+                        <Badge variant="outline" className="text-[10px] h-5">
+                          {MUSCLE_GROUP_LABELS[ex.muscle_group as MuscleGroup] || ex.muscle_group}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => setSetFieldsEditId(setFieldsEditId === ex.id ? null : ex.id)}
+                        data-testid={`button-setfields-${ex.id}`}
+                      >
+                        <Settings2 className="h-3.5 w-3.5 text-muted-foreground" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => startEdit(ex)}
+                        data-testid={`button-edit-${ex.id}`}
+                      >
+                        <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => handleDelete(ex.id)}
+                        data-testid={`button-delete-${ex.id}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-0.5 shrink-0">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={() => startEdit(ex)}
-                      data-testid={`button-edit-${ex.id}`}
-                    >
-                      <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={() => handleDelete(ex.id)}
-                      data-testid={`button-delete-${ex.id}`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
-                    </Button>
+                  <div className="flex flex-wrap gap-1 mt-1.5">
+                    {(ex.set_fields || DEFAULT_SET_FIELDS).map((f) => (
+                      <span key={f} className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                        {SET_FIELD_LABELS[f]}
+                      </span>
+                    ))}
                   </div>
+                  {setFieldsEditId === ex.id && (
+                    <div className="mt-3 pt-3 border-t space-y-2">
+                      <Label className="text-xs text-muted-foreground">세트 설정 항목 변경</Label>
+                      <SetFieldSelector
+                        selected={ex.set_fields || [...DEFAULT_SET_FIELDS]}
+                        onChange={(fields) => handleSetFieldsQuickSave(ex.id, fields)}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
             </Card>

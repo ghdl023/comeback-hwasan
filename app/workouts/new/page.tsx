@@ -173,6 +173,11 @@ export default function NewWorkoutPage() {
         set_number: s.set_number,
         reps: s.reps ? parseInt(s.reps) : null,
         weight: s.weight ? parseFloat(s.weight) : null,
+        rest_seconds: null as number | null,
+        speed: null as number | null,
+        duration_seconds: null as number | null,
+        incline: null as number | null,
+        completed: false,
       }));
 
       await addWorkoutSets(setsToInsert);

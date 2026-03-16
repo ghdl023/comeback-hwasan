@@ -31,7 +31,7 @@ import type {
   BodyRecord,
   CalendarSettings,
 } from "@/lib/types";
-import { MUSCLE_GROUP_LABELS } from "@/lib/types";
+import { MUSCLE_GROUP_LABELS, DEFAULT_SET_FIELDS } from "@/lib/types";
 import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -376,7 +376,7 @@ export default function DashboardPage() {
     }, 500);
   }, []);
 
-  const getRecentSetsForExercise = useCallback((exerciseId: string): Pick<WorkoutSet, "reps" | "weight" | "rest_seconds">[] => {
+  const getRecentSetsForExercise = useCallback((exerciseId: string): Pick<WorkoutSet, "reps" | "weight" | "rest_seconds" | "speed" | "duration_seconds" | "incline">[] => {
     const workoutDateMap = new Map(workouts.map((w) => [w.id, w.performed_at]));
     const exerciseSets = sets.filter((s) => s.exercise_id === exerciseId);
     if (exerciseSets.length === 0) return [];
@@ -402,6 +402,7 @@ export default function DashboardPage() {
       });
       const setsToCreate: Omit<WorkoutSet, "id" | "created_at">[] = [];
       selectedExercises.forEach((ex) => {
+        const fields = ex.set_fields || DEFAULT_SET_FIELDS;
         const recentSets = getRecentSetsForExercise(ex.id);
         if (recentSets.length > 0) {
           recentSets.forEach((rs, idx) => {
@@ -412,6 +413,9 @@ export default function DashboardPage() {
               reps: rs.reps,
               weight: rs.weight,
               rest_seconds: rs.rest_seconds,
+              speed: rs.speed ?? null,
+              duration_seconds: rs.duration_seconds ?? null,
+              incline: rs.incline ?? null,
               completed: false,
             });
           });
@@ -420,9 +424,12 @@ export default function DashboardPage() {
             workout_id: workout.id,
             exercise_id: ex.id,
             set_number: 1,
-            reps: 15,
-            weight: 10,
-            rest_seconds: 130,
+            reps: fields.includes("reps") ? 15 : null,
+            weight: fields.includes("weight") ? 10 : null,
+            rest_seconds: fields.includes("rest_seconds") ? 130 : null,
+            speed: fields.includes("speed") ? 5 : null,
+            duration_seconds: fields.includes("duration_seconds") ? 130 : null,
+            incline: fields.includes("incline") ? 0 : null,
             completed: false,
           });
         }

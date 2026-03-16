@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import type { WorkoutSet, Exercise, MuscleGroup } from "@/lib/types";
-import { MUSCLE_GROUP_LABELS } from "@/lib/types";
+import type { WorkoutSet, Exercise, MuscleGroup, SetFieldType } from "@/lib/types";
+import { MUSCLE_GROUP_LABELS, DEFAULT_SET_FIELDS, SET_FIELD_LABELS, SET_FIELD_STEPS } from "@/lib/types";
 import {
   updateWorkoutSet,
   deleteWorkoutSet,
@@ -63,6 +63,9 @@ interface LocalSet {
   weight: number | null;
   reps: number | null;
   rest_seconds: number | null;
+  speed: number | null;
+  duration_seconds: number | null;
+  incline: number | null;
   completed: boolean;
   workout_id: string;
   exercise_id: string;
@@ -225,6 +228,9 @@ export function SetEditor({
         weight: s.weight,
         reps: s.reps,
         rest_seconds: s.rest_seconds ?? null,
+        speed: s.speed ?? null,
+        duration_seconds: s.duration_seconds ?? null,
+        incline: s.incline ?? null,
         completed: s.completed ?? false,
         workout_id: s.workout_id,
         exercise_id: s.exercise_id,
@@ -244,6 +250,9 @@ export function SetEditor({
       weight: s.weight,
       reps: s.reps,
       rest_seconds: s.rest_seconds,
+      speed: s.speed,
+      duration_seconds: s.duration_seconds,
+      incline: s.incline,
       completed: s.completed,
       created_at: sets.find((orig) => orig.id === s.id)?.created_at || new Date().toISOString(),
     }));
@@ -309,6 +318,9 @@ export function SetEditor({
         weight: setData.weight,
         reps: setData.reps,
         rest_seconds: setData.rest_seconds,
+        speed: setData.speed,
+        duration_seconds: setData.duration_seconds,
+        incline: setData.incline,
         completed: setData.completed,
         set_number: setData.set_number,
       }).catch(console.error);
@@ -350,7 +362,7 @@ export function SetEditor({
     return "pending";
   };
 
-  const handleFieldChange = (idx: number, field: "weight" | "reps" | "rest_seconds", value: number | null) => {
+  const handleFieldChange = (idx: number, field: SetFieldType, value: number | null) => {
     setLocalSets((prev) => {
       const updated = prev.map((p, i) => (i === idx ? { ...p, [field]: value } : p));
       debouncedSave(updated[idx]);
@@ -359,7 +371,7 @@ export function SetEditor({
     });
   };
 
-  const handleFieldAdjust = (idx: number, field: "weight" | "reps" | "rest_seconds", delta: number) => {
+  const handleFieldAdjust = (idx: number, field: SetFieldType, delta: number) => {
     setLocalSets((prev) => {
       const updated = prev.map((p, i) => {
         if (i !== idx) return p;
@@ -397,6 +409,8 @@ export function SetEditor({
     });
   };
 
+  const activeSetFields = exercise?.set_fields ?? DEFAULT_SET_FIELDS;
+
   const handleAddSet = async () => {
     const newSetNumber = localSets.length + 1;
     const lastSet = localSets[localSets.length - 1];
@@ -406,17 +420,23 @@ export function SetEditor({
         workout_id: workoutId,
         exercise_id: exerciseId,
         set_number: newSetNumber,
-        weight: lastSet?.weight ?? 10,
-        reps: lastSet?.reps ?? 15,
-        rest_seconds: lastSet?.rest_seconds ?? 130,
+        weight: lastSet?.weight ?? (activeSetFields.includes("weight") ? 10 : null),
+        reps: lastSet?.reps ?? (activeSetFields.includes("reps") ? 15 : null),
+        rest_seconds: lastSet?.rest_seconds ?? (activeSetFields.includes("rest_seconds") ? 130 : null),
+        speed: lastSet?.speed ?? (activeSetFields.includes("speed") ? 5 : null),
+        duration_seconds: lastSet?.duration_seconds ?? (activeSetFields.includes("duration_seconds") ? 130 : null),
+        incline: lastSet?.incline ?? (activeSetFields.includes("incline") ? 0 : null),
         completed: false,
       });
       const newLocal: LocalSet = {
         id: created.id,
         set_number: newSetNumber,
-        weight: lastSet?.weight ?? 10,
-        reps: lastSet?.reps ?? 15,
-        rest_seconds: lastSet?.rest_seconds ?? 130,
+        weight: lastSet?.weight ?? (activeSetFields.includes("weight") ? 10 : null),
+        reps: lastSet?.reps ?? (activeSetFields.includes("reps") ? 15 : null),
+        rest_seconds: lastSet?.rest_seconds ?? (activeSetFields.includes("rest_seconds") ? 130 : null),
+        speed: lastSet?.speed ?? (activeSetFields.includes("speed") ? 5 : null),
+        duration_seconds: lastSet?.duration_seconds ?? (activeSetFields.includes("duration_seconds") ? 130 : null),
+        incline: lastSet?.incline ?? (activeSetFields.includes("incline") ? 0 : null),
         completed: false,
         workout_id: workoutId,
         exercise_id: exerciseId,
@@ -542,15 +562,15 @@ export function SetEditor({
                     <span className="text-sm font-bold text-muted-foreground w-6 text-center shrink-0">{s.set_number}</span>
 
                     <div className="flex-1 flex items-center gap-3 text-sm">
-                      <span className="text-muted-foreground">
-                        <span className="font-medium text-foreground">{s.weight ?? "-"}</span>kg
-                      </span>
-                      <span className="text-muted-foreground">
-                        <span className="font-medium text-foreground">{s.reps ?? "-"}</span>회
-                      </span>
-                      <span className="text-muted-foreground">
-                        <span className="font-medium text-foreground">{formatRestLabel(s.rest_seconds)}</span>
-                      </span>
+                      {activeSetFields.map((field) => {
+                        const val = s[field];
+                        if (field === "weight") return <span key={field} className="text-muted-foreground"><span className="font-medium text-foreground">{val ?? "-"}</span>kg</span>;
+                        if (field === "reps") return <span key={field} className="text-muted-foreground"><span className="font-medium text-foreground">{val ?? "-"}</span>회</span>;
+                        if (field === "rest_seconds" || field === "duration_seconds") return <span key={field} className="text-muted-foreground"><span className="font-medium text-foreground">{formatRestLabel(val)}</span></span>;
+                        if (field === "speed") return <span key={field} className="text-muted-foreground"><span className="font-medium text-foreground">{val ?? "-"}</span>km/h</span>;
+                        if (field === "incline") return <span key={field} className="text-muted-foreground"><span className="font-medium text-foreground">{val ?? "-"}</span>%</span>;
+                        return null;
+                      })}
                     </div>
 
                     <Button
@@ -582,25 +602,31 @@ export function SetEditor({
                     }}
                   >
                     <div className="px-3 pb-3 pt-2 border-t bg-muted/20 space-y-3.5">
-                      <SetFieldRow
-                        label="무게 (kg)"
-                        value={s.weight}
-                        step={5}
-                        onChange={(v) => handleFieldChange(idx, "weight", v)}
-                        onAdjust={(d) => handleFieldAdjust(idx, "weight", d)}
-                      />
-                      <SetFieldRow
-                        label="횟수"
-                        value={s.reps}
-                        step={1}
-                        onChange={(v) => handleFieldChange(idx, "reps", v)}
-                        onAdjust={(d) => handleFieldAdjust(idx, "reps", d)}
-                      />
-                      <RestFieldRow
-                        value={s.rest_seconds}
-                        onChange={(v) => handleFieldChange(idx, "rest_seconds", v)}
-                        onAdjust={(d) => handleFieldAdjust(idx, "rest_seconds", d)}
-                      />
+                      {activeSetFields.map((field) => {
+                        const isTimeField = field === "rest_seconds" || field === "duration_seconds";
+                        if (isTimeField) {
+                          return (
+                            <RestFieldRow
+                              key={field}
+                              label={SET_FIELD_LABELS[field]}
+                              value={s[field]}
+                              step={SET_FIELD_STEPS[field]}
+                              onChange={(v) => handleFieldChange(idx, field, v)}
+                              onAdjust={(d) => handleFieldAdjust(idx, field, d)}
+                            />
+                          );
+                        }
+                        return (
+                          <SetFieldRow
+                            key={field}
+                            label={SET_FIELD_LABELS[field]}
+                            value={s[field]}
+                            step={SET_FIELD_STEPS[field]}
+                            onChange={(v) => handleFieldChange(idx, field, v)}
+                            onAdjust={(d) => handleFieldAdjust(idx, field, d)}
+                          />
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -736,6 +762,9 @@ export function SetEditor({
                     weight: s.weight,
                     reps: s.reps,
                     rest_seconds: s.rest_seconds,
+                    speed: s.speed,
+                    duration_seconds: s.duration_seconds,
+                    incline: s.incline,
                   });
                 }
               }
@@ -787,6 +816,9 @@ export function SetEditor({
                           weight: ls.weight,
                           reps: ls.reps,
                           rest_seconds: ls.rest_seconds,
+                          speed: ls.speed,
+                          duration_seconds: ls.duration_seconds,
+                          incline: ls.incline,
                           completed: ls.completed,
                           created_at: sets.find((orig) => orig.id === ls.id)?.created_at || new Date().toISOString(),
                         }));
@@ -1000,17 +1032,21 @@ function SetFieldRow({
 }
 
 function RestFieldRow({
+  label = "휴식",
   value,
+  step = 30,
   onChange,
   onAdjust,
 }: {
+  label?: string;
   value: number | null;
+  step?: number;
   onChange: (v: number | null) => void;
   onAdjust: (delta: number) => void;
 }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-sm text-muted-foreground w-20 shrink-0">휴식</span>
+      <span className="text-sm text-muted-foreground w-20 shrink-0">{label}</span>
       <div className="flex-1 flex items-center justify-end gap-2">
         <Input
           type="text"
@@ -1027,11 +1063,11 @@ function RestFieldRow({
             onChange(Number(raw));
           }}
         />
-        <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0" variant="outline" onClick={() => onAdjust(-30)}>
-          -30
+        <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0" variant="outline" onClick={() => onAdjust(-step)}>
+          -{step}
         </Button>
-        <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0" variant="outline" onClick={() => onAdjust(30)}>
-          +30
+        <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0" variant="outline" onClick={() => onAdjust(step)}>
+          +{step}
         </Button>
       </div>
     </div>
