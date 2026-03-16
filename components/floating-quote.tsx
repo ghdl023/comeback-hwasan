@@ -291,8 +291,8 @@ export function FloatingQuote() {
         >
           <Snowfall
             snowflakeCount={35}
-            radius={[4, 10]}
-            speed={[0.5, 2.0]}
+            radius={[4, 16]}
+            speed={[1.5, 4.0]}
             wind={[-0.5, 1.5]}
             rotationSpeed={[-1, 1]}
             images={petalImages}
