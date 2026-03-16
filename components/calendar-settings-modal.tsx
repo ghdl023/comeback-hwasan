@@ -204,7 +204,7 @@ export function CalendarSettingsModal({
           </div>
 
           <div className="border-t pt-4">
-            <h3 className="text-sm font-bold mb-3">부위별 표시 숫자</h3>
+            <h3 className="text-sm font-bold mb-3">운동 부위별 표시 숫자</h3>
             <div className="flex gap-2">
               <button
                 onClick={() => onSettingsChange({ ...settings, muscleGroupDisplayMode: "sets" })}
@@ -226,7 +226,7 @@ export function CalendarSettingsModal({
                 }`}
                 data-testid="button-mg-mode-exercises"
               >
-                종목 수
+                운동 수
               </button>
             </div>
           </div>
