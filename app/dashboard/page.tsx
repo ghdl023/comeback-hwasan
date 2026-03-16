@@ -902,7 +902,7 @@ export default function DashboardPage() {
                 transition: isMainPanel ? "flex 0.3s ease" : "none",
               }}
             >
-              <div className="flex flex-col items-center justify-start pt-1.5 text-center" style={{ borderLeft: '1px solid rgba(180,180,180,0.4)', borderRight: '1px solid rgba(180,180,180,0.4)', borderTop: '1px solid rgba(160,160,160,0.6)', borderBottom: '1px solid rgba(160,160,160,0.6)' }}>
+              <div className="flex flex-col items-center justify-start pt-1.5 text-center" style={{ border: '0.5px solid rgba(200,200,200,0.25)', borderTop: '0.5px solid rgba(180,180,180,0.4)', borderBottom: '0.5px solid rgba(180,180,180,0.4)' }}>
                 <span style={{ fontSize: `${Math.max(calendarSettings.fontSize + 1, 9)}px` }} className="font-semibold text-muted-foreground/80 leading-tight">
                   {week.weekNumber}주
                 </span>
@@ -928,7 +928,7 @@ export default function DashboardPage() {
                   <button
                     key={`${wIdx}-${dIdx}`}
                     className={`p-0.5 flex flex-col items-center transition-colors overflow-hidden ${sel ? "bg-primary/5" : ""} ${!isCurrentMonth ? "opacity-40" : ""}`}
-                    style={{ borderLeft: '1px solid rgba(180,180,180,0.4)', borderRight: '1px solid rgba(180,180,180,0.4)', borderTop: '1px solid rgba(160,160,160,0.6)', borderBottom: '1px solid rgba(160,160,160,0.6)' }}
+                    style={{ border: '0.5px solid rgba(200,200,200,0.25)', borderTop: '0.5px solid rgba(180,180,180,0.4)', borderBottom: '0.5px solid rgba(180,180,180,0.4)' }}
                     onClick={() => isMainPanel && handleDateClick(date)}
                     data-testid={isMainPanel ? `button-date-${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}` : undefined}
                   >
