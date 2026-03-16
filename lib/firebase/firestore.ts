@@ -194,6 +194,21 @@ export async function getExercisesByCategory(
   return results;
 }
 
+export async function getAllExercisesByCategory(
+  userId: string,
+  category: string
+): Promise<Exercise[]> {
+  const q = query(
+    collection(db, "exercises"),
+    where("user_id", "in", [userId, "system"]),
+    where("category", "==", category)
+  );
+  const snap = await getDocs(q);
+  const results = snap.docs.map((d) => normalizeExercise(serializeDoc<Exercise>(d.id, d.data())));
+  results.sort((a, b) => a.name.localeCompare(b.name));
+  return results;
+}
+
 export async function getExerciseCountsByCategory(
   userId: string
 ): Promise<Record<string, number>> {

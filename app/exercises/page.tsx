@@ -282,10 +282,10 @@ export default function ExercisesPage() {
                 data-testid="input-exercise-name"
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className={`grid ${category === "system" ? "grid-cols-2" : "grid-cols-1"} gap-3`}>
               <div className="space-y-1.5">
                 <Label className="text-xs">카테고리</Label>
-                <Select value={category} onValueChange={setCategory}>
+                <Select value={category} onValueChange={(v) => { setCategory(v as ExerciseCategory); if (v !== "system") setMuscleGroup(""); }}>
                   <SelectTrigger className="h-9" data-testid="select-exercise-category">
                     <SelectValue />
                   </SelectTrigger>
@@ -298,21 +298,23 @@ export default function ExercisesPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">운동 부위</Label>
-                <Select value={muscleGroup} onValueChange={setMuscleGroup}>
-                  <SelectTrigger className="h-9" data-testid="select-exercise-muscle">
-                    <SelectValue placeholder="선택..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {MUSCLE_GROUPS.map((m) => (
-                      <SelectItem key={m} value={m}>
-                        {MUSCLE_GROUP_LABELS[m]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              {category === "system" && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs">운동 부위</Label>
+                  <Select value={muscleGroup} onValueChange={setMuscleGroup}>
+                    <SelectTrigger className="h-9" data-testid="select-exercise-muscle">
+                      <SelectValue placeholder="선택..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {MUSCLE_GROUPS.map((m) => (
+                        <SelectItem key={m} value={m}>
+                          {MUSCLE_GROUP_LABELS[m]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">세트 설정 항목</Label>
@@ -411,8 +413,8 @@ export default function ExercisesPage() {
                     className="h-9"
                     data-testid="input-edit-name"
                   />
-                  <div className="grid grid-cols-2 gap-2">
-                    <Select value={editCategory} onValueChange={setEditCategory}>
+                  <div className={`grid ${editCategory === "system" ? "grid-cols-2" : "grid-cols-1"} gap-2`}>
+                    <Select value={editCategory} onValueChange={(v) => { setEditCategory(v); if (v !== "system") setEditMuscle(""); }}>
                       <SelectTrigger className="h-9">
                         <SelectValue />
                       </SelectTrigger>
@@ -424,19 +426,21 @@ export default function ExercisesPage() {
                         ))}
                       </SelectContent>
                     </Select>
-                    <Select value={editMuscle || "none"} onValueChange={(v) => setEditMuscle(v === "none" ? "" : v)}>
-                      <SelectTrigger className="h-9">
-                        <SelectValue placeholder="부위" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">없음</SelectItem>
-                        {MUSCLE_GROUPS.map((m) => (
-                          <SelectItem key={m} value={m}>
-                            {MUSCLE_GROUP_LABELS[m]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    {editCategory === "system" && (
+                      <Select value={editMuscle || "none"} onValueChange={(v) => setEditMuscle(v === "none" ? "" : v)}>
+                        <SelectTrigger className="h-9">
+                          <SelectValue placeholder="부위" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">없음</SelectItem>
+                          {MUSCLE_GROUPS.map((m) => (
+                            <SelectItem key={m} value={m}>
+                              {MUSCLE_GROUP_LABELS[m]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs text-muted-foreground">세트 설정 항목</Label>
