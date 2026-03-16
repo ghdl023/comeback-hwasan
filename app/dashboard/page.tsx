@@ -1137,9 +1137,14 @@ export default function DashboardPage() {
 
   const workoutDatesSet = useMemo(() => {
     const dates = new Set<string>();
-    workouts.forEach((w) => dates.add(w.performed_at));
+    const workoutIdsWithSets = new Set(sets.map((s) => s.workout_id));
+    workouts.forEach((w) => {
+      if (workoutIdsWithSets.has(w.id)) {
+        dates.add(w.performed_at);
+      }
+    });
     return dates;
-  }, [workouts]);
+  }, [workouts, sets]);
 
   const existingDayExercises: ExistingDayExercise[] = useMemo(() => {
     return sortedExerciseEntries.map(([exId, exSets]) => {
@@ -1379,7 +1384,7 @@ export default function DashboardPage() {
             className="text-[11px] text-muted-foreground leading-tight mt-0.5"
             data-testid="text-workout-index"
           >
-            {selectedDayInfo
+            {totalSets > 0
               ? `${selectedDateWorkoutIndex}번째 기록`
               : "기록 없음"}
           </p>
