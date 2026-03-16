@@ -211,6 +211,7 @@ export function SetEditor({
     setOnCompleteSet,
     timerTarget,
     setRestingSetIdx,
+    adjustTimerDuration,
   } = useRestTimer();
 
   const isTimerForThisExercise = timerTarget?.exerciseId === exerciseId && timerTarget?.workoutId === workoutId;
@@ -261,12 +262,9 @@ export function SetEditor({
 
   useEffect(() => {
     if (!isTimerForThisExercise) return;
-    const handler = (idx: number) => {
+    const handler = (idx: number, _docId?: string) => {
       setLocalSets((prev) => {
         const updated = prev.map((p, i) => (i === idx ? { ...p, completed: true } : p));
-        if (updated[idx] && !updated[idx].isNew) {
-          updateWorkoutSet(updated[idx].id, { completed: true }).catch(console.error);
-        }
         syncToParent(updated);
         return updated;
       });
@@ -372,15 +370,28 @@ export function SetEditor({
   };
 
   const handleFieldAdjust = (idx: number, field: SetFieldType, delta: number) => {
+    const isTimeField = field === "rest_seconds" || field === "duration_seconds";
     setLocalSets((prev) => {
       const updated = prev.map((p, i) => {
         if (i !== idx) return p;
         const current = p[field] ?? 0;
-        const newVal = Math.max(0, current + delta);
+        let newVal: number;
+        if (isTimeField) {
+          const currentSec = mmssToSeconds(current);
+          const newSec = Math.max(0, currentSec + delta);
+          const m = Math.floor(newSec / 60);
+          const s = newSec % 60;
+          newVal = m * 100 + s;
+        } else {
+          newVal = Math.max(0, current + delta);
+        }
         return { ...p, [field]: newVal };
       });
       debouncedSave(updated[idx]);
       syncToParent(updated);
+      if (isTimeField && field === "rest_seconds" && isTimerForThisExercise && effectiveRestingSetIdx === idx && effectiveTimerState.mode === "running") {
+        adjustTimerDuration(delta);
+      }
       return updated;
     });
   };
@@ -747,6 +758,8 @@ export function SetEditor({
       {bulkEditOpen && (
         <BulkEditPopup
           sets={localSets}
+          restingSetIdx={effectiveRestingSetIdx}
+          onAdjustTimer={adjustTimerDuration}
           onApply={(updated) => {
             setLocalSets(updated);
             syncToParent(updated);
@@ -1079,11 +1092,15 @@ function BulkEditPopup({
   onApply,
   onCancel,
   onSave,
+  restingSetIdx,
+  onAdjustTimer,
 }: {
   sets: LocalSet[];
   onApply: (updated: LocalSet[]) => void;
   onCancel: () => void;
   onSave: (updated: LocalSet[]) => Promise<void>;
+  restingSetIdx: number | null;
+  onAdjustTimer: (deltaSec: number) => void;
 }) {
   const [localSets, setLocalSets] = useState<LocalSet[]>([...sets]);
   const [checked, setChecked] = useState<Set<number>>(new Set(sets.map((_, i) => i)));
@@ -1104,17 +1121,36 @@ function BulkEditPopup({
     const raw = field === "rest_seconds" ? inputValue.replace(/\D/g, "") : inputValue;
     const val = Number(raw);
     if (isNaN(val)) return;
+    let timerDelta: number | null = null;
     setLocalSets((prev) =>
       prev.map((s, i) => {
         if (!checked.has(i)) return s;
         const current = s[field] ?? 0;
         let newVal: number;
-        if (action === "set") newVal = val;
-        else if (action === "increase") newVal = current + val;
-        else newVal = Math.max(0, current - val);
+        if (field === "rest_seconds") {
+          const currentSec = mmssToSeconds(current);
+          const deltaSec = mmssToSeconds(val);
+          let newSec: number;
+          if (action === "set") newSec = deltaSec;
+          else if (action === "increase") newSec = currentSec + deltaSec;
+          else newSec = Math.max(0, currentSec - deltaSec);
+          const m = Math.floor(newSec / 60);
+          const sec = newSec % 60;
+          newVal = m * 100 + sec;
+          if (restingSetIdx !== null && i === restingSetIdx && checked.has(i)) {
+            timerDelta = newSec - currentSec;
+          }
+        } else {
+          if (action === "set") newVal = val;
+          else if (action === "increase") newVal = current + val;
+          else newVal = Math.max(0, current - val);
+        }
         return { ...s, [field]: newVal };
       })
     );
+    if (timerDelta !== null && timerDelta !== 0) {
+      onAdjustTimer(timerDelta);
+    }
   };
 
   const fieldLabel = field === "weight" ? "무게" : field === "reps" ? "횟수" : "휴식";
@@ -1201,11 +1237,11 @@ function BulkEditPopup({
               <Button variant="outline" size="sm" className="h-9 text-sm px-3" onClick={() => applyAction("set")} data-testid="button-bulk-set">
                 지정
               </Button>
-              <Button size="sm" className="h-9 text-sm px-3 bg-blue-500/15 text-blue-600 hover:bg-blue-500/25 border-0" variant="outline" onClick={() => applyAction("decrease")} data-testid="button-bulk-decrease">
-                감소
+              <Button size="sm" className="h-9 text-sm px-3 bg-blue-500 text-white hover:bg-blue-600 border-0" variant="outline" onClick={() => applyAction("decrease")} data-testid="button-bulk-decrease">
+                -
               </Button>
-              <Button size="sm" className="h-9 text-sm px-3 bg-red-500/15 text-red-600 hover:bg-red-500/25 border-0" variant="outline" onClick={() => applyAction("increase")} data-testid="button-bulk-increase">
-                증가
+              <Button size="sm" className="h-9 text-sm px-3 bg-blue-500 text-white hover:bg-blue-600 border-0" variant="outline" onClick={() => applyAction("increase")} data-testid="button-bulk-increase">
+                +
               </Button>
             </div>
           </div>

@@ -106,7 +106,7 @@ let _dashCache: {
 export default function DashboardPage() {
   const { user } = useAuth();
   const router = useRouter();
-  const { timerState, timerTarget, clearTimer } = useRestTimer();
+  const { timerState, timerTarget, clearTimer, setOnCompleteSet } = useRestTimer();
   const hasCached = user && _dashCache?.uid === user.uid;
   const [workouts, setWorkouts] = useState<Workout[]>(hasCached ? _dashCache!.workouts : []);
   const [sets, setSets] = useState<WorkoutSet[]>(hasCached ? _dashCache!.sets : []);
@@ -229,6 +229,17 @@ export default function DashboardPage() {
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, [detailOpen, exerciseSelectorOpen, setEditExerciseId, historyCalendarOpen]);
+
+  useEffect(() => {
+    if (setEditExerciseId) return;
+    const handler = (_idx: number, docId?: string) => {
+      if (docId) {
+        setSets((prev) => prev.map((s) => s.id === docId ? { ...s, completed: true } : s));
+      }
+    };
+    setOnCompleteSet(handler);
+    return () => setOnCompleteSet(undefined);
+  }, [setEditExerciseId, setOnCompleteSet]);
 
   useEffect(() => {
     if (!user) {

@@ -26,7 +26,8 @@ interface RestTimerContextValue {
   stopTimer: (currentSetIdx: number) => void;
   clearTimer: () => void;
   completeSetGlobal: (idx: number) => void;
-  setOnCompleteSet: (fn: ((idx: number) => void) | undefined) => void;
+  setOnCompleteSet: (fn: ((idx: number, docId?: string) => void) | undefined) => void;
+  adjustTimerDuration: (deltaSec: number) => void;
   timerRef: React.MutableRefObject<NodeJS.Timeout | null>;
 }
 
@@ -44,7 +45,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   const [restingSetIdx, setRestingSetIdx] = useState<number | null>(null);
   const [timerTarget, setTimerTarget] = useState<TimerTarget | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const onCompleteSetRef = useRef<((idx: number) => void) | undefined>(undefined);
+  const onCompleteSetRef = useRef<((idx: number, docId?: string) => void) | undefined>(undefined);
   const timerTargetRef = useRef<TimerTarget | null>(null);
 
   const setTimerTargetWrapped = useCallback((target: TimerTarget | null) => {
@@ -52,21 +53,26 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     setTimerTarget(target);
   }, []);
 
-  const setOnCompleteSet = useCallback((fn: ((idx: number) => void) | undefined) => {
+  const setOnCompleteSet = useCallback((fn: ((idx: number, docId?: string) => void) | undefined) => {
     onCompleteSetRef.current = fn;
   }, []);
 
+  const lastRunningDocIdRef = useRef<string>("");
+
+  useEffect(() => {
+    if (timerState.mode === "running" && timerState.setDocId) {
+      lastRunningDocIdRef.current = timerState.setDocId;
+    }
+  }, [timerState]);
+
   const completeSetGlobal = useCallback((idx: number) => {
     setRestingSetIdx(null);
+    const docId = lastRunningDocIdRef.current;
+    if (docId) {
+      updateWorkoutSet(docId, { completed: true }).catch(console.error);
+    }
     if (onCompleteSetRef.current) {
-      onCompleteSetRef.current(idx);
-    } else {
-      setTimerState((prev) => {
-        if (prev.mode === "running" && prev.setDocId) {
-          updateWorkoutSet(prev.setDocId, { completed: true }).catch(console.error);
-        }
-        return prev;
-      });
+      onCompleteSetRef.current(idx, docId);
     }
   }, []);
 
@@ -103,6 +109,21 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     setTimerState({ mode: "next", nextSetIdx: currentSetIdx + 1 });
   }, [completeSetGlobal]);
 
+  const adjustTimerDuration = useCallback((deltaSec: number) => {
+    setTimerState((prev) => {
+      if (prev.mode !== "running") return prev;
+      const newTotal = Math.max(1, prev.totalSec + deltaSec);
+      const newRemain = Math.max(0, prev.remainSec + deltaSec);
+      if (newRemain <= 0) {
+        if (timerRef.current) clearInterval(timerRef.current);
+        timerRef.current = null;
+        setTimeout(() => completeSetGlobal(prev.setIdx), 0);
+        return { mode: "next", nextSetIdx: prev.setIdx + 1 };
+      }
+      return { ...prev, totalSec: newTotal, remainSec: newRemain };
+    });
+  }, [completeSetGlobal]);
+
   const clearTimer = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = null;
@@ -133,6 +154,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
         clearTimer,
         completeSetGlobal,
         setOnCompleteSet,
+        adjustTimerDuration,
         timerRef,
       }}
     >
