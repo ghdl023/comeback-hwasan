@@ -895,14 +895,14 @@ export default function DashboardPage() {
           return (
             <div
               key={wIdx}
-              className="grid grid-cols-[2.2rem_repeat(7,1fr)] border-b border-border/30"
+              className="grid grid-cols-[2.2rem_repeat(7,1fr)]"
               style={{
                 flex: gridGetRowFlex(wIdx),
                 minHeight: 0,
                 transition: isMainPanel ? "flex 0.3s ease" : "none",
               }}
             >
-              <div className="flex flex-col items-center justify-start pt-1.5 text-center border-r border-border/20">
+              <div className="flex flex-col items-center justify-start pt-1.5 text-center border border-gray-300 dark:border-gray-600">
                 <span style={{ fontSize: `${Math.max(calendarSettings.fontSize + 1, 9)}px` }} className="font-semibold text-muted-foreground/80 leading-tight">
                   {week.weekNumber}주
                 </span>
@@ -927,7 +927,7 @@ export default function DashboardPage() {
                 return (
                   <button
                     key={`${wIdx}-${dIdx}`}
-                    className={`p-0.5 flex flex-col items-center transition-colors overflow-hidden ${dIdx > 0 ? "border-l border-gray-300 dark:border-gray-600" : ""} ${sel ? "bg-primary/5" : ""} ${!isCurrentMonth ? "opacity-40" : ""}`}
+                    className={`p-0.5 flex flex-col items-center transition-colors overflow-hidden border border-gray-300 dark:border-gray-600 ${sel ? "bg-primary/5" : ""} ${!isCurrentMonth ? "opacity-40" : ""}`}
                     onClick={() => isMainPanel && handleDateClick(date)}
                     data-testid={isMainPanel ? `button-date-${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}` : undefined}
                   >
