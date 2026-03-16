@@ -494,7 +494,7 @@ export function SetEditor({
             </button>
             <div className="w-1.5" />
             <button
-              className="shrink-0 active:scale-90 transition-transform flex items-center justify-center"
+              className="shrink-0 active:scale-90 transition-transform w-6 h-6 rounded border border-gray-300 dark:border-gray-600 flex items-center justify-center"
               onClick={() => {
                 const name = exercise?.name || "운동";
                 const searchName = name.includes(":") ? name.split(":")[0] : name;
@@ -503,7 +503,7 @@ export function SetEditor({
               }}
               data-testid="button-youtube-search"
             >
-              <SiYoutube className="h-5.5 w-5.5 text-[#FF0000]" />
+              <SiYoutube className="h-3.5 w-3.5 text-[#FF0000]" />
             </button>
           </div>
           {exercise?.muscle_group && (
