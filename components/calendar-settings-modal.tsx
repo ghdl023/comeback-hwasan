@@ -185,14 +185,6 @@ export function CalendarSettingsModal({
             <h3 className="text-sm font-bold mb-3">캘린더 추가 표시</h3>
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-sm text-foreground">운동시간</span>
-                <Switch
-                  checked={settings.showDuration}
-                  onCheckedChange={(c) => onSettingsChange({ ...settings, showDuration: c })}
-                  data-testid="toggle-show-duration"
-                />
-              </div>
-              <div className="flex items-center justify-between">
                 <span className="text-sm text-foreground">메모</span>
                 <Switch
                   checked={settings.showMemo}

@@ -927,7 +927,7 @@ export default function DashboardPage() {
                 return (
                   <button
                     key={`${wIdx}-${dIdx}`}
-                    className={`p-0.5 flex flex-col items-center transition-colors overflow-hidden ${dIdx > 0 ? "border-l border-border/15" : ""} ${sel ? "bg-primary/5" : ""} ${!isCurrentMonth ? "opacity-40" : ""}`}
+                    className={`p-0.5 flex flex-col items-center transition-colors overflow-hidden ${dIdx > 0 ? "border-l border-gray-300 dark:border-gray-600" : ""} ${sel ? "bg-primary/5" : ""} ${!isCurrentMonth ? "opacity-40" : ""}`}
                     onClick={() => isMainPanel && handleDateClick(date)}
                     data-testid={isMainPanel ? `button-date-${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}` : undefined}
                   >
@@ -950,7 +950,7 @@ export default function DashboardPage() {
                       <div className="w-full mt-0.5 space-y-px overflow-hidden">
                         {calendarSettings.showDuration && info.duration > 0 && (
                           <div className="bg-sky-200 dark:bg-sky-800/40 rounded-sm px-0.5 py-px">
-                            <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-black dark:text-sky-200 font-medium truncate text-left leading-tight">
+                            <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-gray-600 dark:text-sky-200 truncate text-left leading-tight">
                               {formatDuration(info.duration)}
                             </p>
                           </div>
@@ -965,21 +965,21 @@ export default function DashboardPage() {
                               <div key="body" className="space-y-px">
                                 {showW && (
                                   <div className="bg-emerald-200 dark:bg-emerald-800/40 rounded-sm px-0.5 py-px">
-                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-black dark:text-emerald-200 font-medium truncate text-left leading-tight">
+                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-gray-600 dark:text-emerald-200 truncate text-left leading-tight">
                                       체중 {info.bodyWeight}kg
                                     </p>
                                   </div>
                                 )}
                                 {showS && (
                                   <div className="bg-emerald-200 dark:bg-emerald-800/40 rounded-sm px-0.5 py-px">
-                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-black dark:text-emerald-200 font-medium truncate text-left leading-tight">
+                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-gray-600 dark:text-emerald-200 truncate text-left leading-tight">
                                       골격근 {info.bodySkeletalMuscle}kg
                                     </p>
                                   </div>
                                 )}
                                 {showF && (
                                   <div className="bg-emerald-200 dark:bg-emerald-800/40 rounded-sm px-0.5 py-px">
-                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-black dark:text-emerald-200 font-medium truncate text-left leading-tight">
+                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-gray-600 dark:text-emerald-200 truncate text-left leading-tight">
                                       체지방 {info.bodyFat}%
                                     </p>
                                   </div>
@@ -996,7 +996,7 @@ export default function DashboardPage() {
                                     key={mg.name}
                                     className="bg-sky-200 dark:bg-sky-800/40 rounded-sm px-0.5 py-px"
                                   >
-                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-black dark:text-sky-200 font-medium truncate text-left leading-tight">
+                                    <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-gray-600 dark:text-sky-200 truncate text-left leading-tight">
                                       {mg.name} {calendarSettings.muscleGroupDisplayMode === "exercises" ? mg.exerciseCount : mg.count}
                                     </p>
                                   </div>
@@ -1008,7 +1008,7 @@ export default function DashboardPage() {
                             if (!calendarSettings.showMemo || !info.memoText) return null;
                             return (
                               <div key="memo" className="bg-yellow-200 dark:bg-yellow-800/40 rounded-sm px-0.5 py-px">
-                                <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-black dark:text-yellow-200 truncate text-left leading-tight">
+                                <p style={{ fontSize: `${calendarSettings.fontSize}px` }} className="text-gray-600 dark:text-yellow-200 truncate text-left leading-tight">
                                   {info.memoText}
                                 </p>
                               </div>
