@@ -35,6 +35,8 @@ function serializeDoc<T>(id: string, data: DocumentData): T {
 function normalizeAppUser(user: AppUser): AppUser {
   if (!user.role) user.role = "user";
   if (typeof user.is_active !== "boolean") user.is_active = true;
+  if (!user.password_hash) user.password_hash = null;
+  if (typeof user.must_change_password !== "boolean") user.must_change_password = true;
   return user;
 }
 
@@ -64,6 +66,11 @@ export async function getAllUsers(): Promise<AppUser[]> {
 export async function updateUserActive(uid: string, is_active: boolean): Promise<void> {
   const ref = doc(db, "users", uid);
   await updateDoc(ref, { is_active });
+}
+
+export async function updateUserPassword(uid: string, passwordHash: string): Promise<void> {
+  const ref = doc(db, "users", uid);
+  await updateDoc(ref, { password_hash: passwordHash, must_change_password: false });
 }
 
 export async function upsertUserOnLogin(userData: {

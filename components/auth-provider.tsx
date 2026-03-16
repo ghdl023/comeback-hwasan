@@ -12,6 +12,7 @@ import {
 } from "firebase/auth";
 import { upsertUserOnLogin, getUser, getUserByEmail } from "@/lib/firebase/firestore";
 import type { AppUser } from "@/lib/types";
+import { verifyPassword } from "@/lib/password";
 
 const AUTO_LOGIN_KEY = "temp_auth_uid";
 const AUTO_LOGIN_EXPIRY_KEY = "temp_auth_expiry";
@@ -23,7 +24,8 @@ interface AuthContextType {
   idToken: string | null;
   loading: boolean;
   signInWithGoogle: () => Promise<void>;
-  signInWithEmail: (email: string, autoLogin: boolean) => Promise<AppUser>;
+  signInWithEmail: (email: string, password: string, autoLogin: boolean) => Promise<AppUser>;
+  completePasswordChange: (autoLogin: boolean) => void;
   signOut: () => Promise<void>;
 }
 
@@ -33,7 +35,8 @@ const AuthContext = createContext<AuthContextType>({
   idToken: null,
   loading: true,
   signInWithGoogle: async () => {},
-  signInWithEmail: async () => { throw new Error("not ready"); },
+  signInWithEmail: (async () => { throw new Error("not ready"); }) as unknown as AuthContextType["signInWithEmail"],
+  completePasswordChange: () => {},
   signOut: async () => {},
 });
 
@@ -99,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const savedUid = getSavedAuth();
     if (savedUid) {
       getUser(savedUid).then((u) => {
-        if (u && u.is_active !== false) {
+        if (u && u.is_active !== false && !u.must_change_password) {
           const mockUser = {
             uid: u.uid,
             email: u.email,
@@ -157,13 +160,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   //   return () => clearInterval(interval);
   // }, [idToken]);
 
-  const signInWithEmail = useCallback(async (email: string, autoLogin: boolean): Promise<AppUser> => {
+  const signInWithEmail = useCallback(async (email: string, password: string, autoLogin: boolean): Promise<AppUser> => {
     const foundUser = await getUserByEmail(email.trim().toLowerCase());
     if (!foundUser) {
       throw new Error("등록되지 않은 이메일입니다.");
     }
     if (foundUser.is_active === false) {
       throw new Error("비활성화된 계정입니다. 관리자에게 문의하세요.");
+    }
+    if (!foundUser.password_hash) {
+      throw new Error("비밀번호가 설정되지 않았습니다. 관리자에게 문의하세요.");
+    }
+    const valid = await verifyPassword(password, foundUser.password_hash);
+    if (!valid) {
+      throw new Error("비밀번호가 올바르지 않습니다.");
     }
     const mockUser = {
       uid: foundUser.uid,
@@ -173,7 +183,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } as unknown as User;
     setUser(mockUser);
     setAppUser(foundUser);
-    saveAuth(foundUser.uid, autoLogin);
+    if (!foundUser.must_change_password) {
+      saveAuth(foundUser.uid, autoLogin);
+    }
     return foundUser;
   }, []);
 
@@ -197,6 +209,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // }
   }, []);
 
+  const completePasswordChange = useCallback((autoLogin: boolean) => {
+    if (appUser) {
+      const updated = { ...appUser, must_change_password: false };
+      setAppUser(updated);
+      saveAuth(appUser.uid, autoLogin);
+    }
+  }, [appUser]);
+
   const signOut = useCallback(async () => {
     setUser(null);
     setAppUser(null);
@@ -208,7 +228,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, appUser, idToken, loading, signInWithGoogle, signInWithEmail, signOut }}>
+    <AuthContext.Provider value={{ user, appUser, idToken, loading, signInWithGoogle, signInWithEmail, completePasswordChange, signOut }}>
       {children}
     </AuthContext.Provider>
   );

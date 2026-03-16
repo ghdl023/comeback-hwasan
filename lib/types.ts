@@ -28,9 +28,13 @@ export interface AppUser {
   photo_url: string | null;
   role: UserRole;
   is_active: boolean;
+  password_hash: string | null;
+  must_change_password: boolean;
   created_at: string;
   last_login_at: string;
 }
+
+export const DEFAULT_PASSWORD = "danbee12#";
 
 export type SetFieldType = "weight" | "reps" | "rest_seconds" | "speed" | "duration_seconds" | "incline";
 
