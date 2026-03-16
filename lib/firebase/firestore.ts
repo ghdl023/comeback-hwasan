@@ -202,6 +202,19 @@ export async function getExercisesByCategory(
     results.sort((a, b) => a.name.localeCompare(b.name));
     return results;
   }
+  if (category === "custom") {
+    const q = query(
+      collection(db, "exercises"),
+      where("user_id", "==", userId),
+      where("category", "==", "custom")
+    );
+    const snap = await getDocs(q);
+    const results = snap.docs
+      .map((d) => normalizeExercise(serializeDoc<Exercise>(d.id, d.data())))
+      .filter((e) => e.parent_id !== null);
+    results.sort((a, b) => a.name.localeCompare(b.name));
+    return results;
+  }
   const q = query(
     collection(db, "exercises"),
     where("user_id", "in", [userId, "system"]),
@@ -254,8 +267,20 @@ export async function getExerciseCountsByCategory(
   snap.docs.forEach((d) => {
     const cat = d.data().category;
     const normalizedCat = (!cat || cat === "system") ? "system" : cat;
-    counts[normalizedCat] = (counts[normalizedCat] || 0) + 1;
+    if (normalizedCat !== "custom") {
+      counts[normalizedCat] = (counts[normalizedCat] || 0) + 1;
+    }
   });
+  const customQ = query(
+    collection(db, "exercises"),
+    where("user_id", "==", userId),
+    where("category", "==", "custom")
+  );
+  const customSnap = await getDocs(customQ);
+  const customCount = customSnap.docs.filter((d) => d.data().parent_id !== null).length;
+  if (customCount > 0) {
+    counts["custom"] = customCount;
+  }
   return counts;
 }
 
