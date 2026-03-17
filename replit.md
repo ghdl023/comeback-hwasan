@@ -57,8 +57,10 @@ middleware.ts           - Next.js middleware (passthrough — auth is client-sid
   - `user_id: <uid>` for user-created custom exercises
   - All exercise queries fetch both system + user exercises via `where("user_id", "in", [userId, "system"])`
   - `set_fields` array defines per-exercise set configuration fields: `weight`, `reps`, `rest_seconds`, `speed`, `duration_seconds`, `incline` (defaults to `["weight", "reps", "rest_seconds"]`)
-- `workouts` - Workout sessions (user_id, title, performed_at, duration_minutes, notes, created_at)
-- `workout_sets` - Sets within workouts (workout_id, exercise_id, set_number, reps, weight, rest_seconds, speed, duration_seconds, incline, completed, created_at)
+- `workouts` - Workout sessions (user_id, title, performed_at, duration_minutes, notes, exercise_order, template_id, template_name, template_color, created_at)
+  - Template linking: `template_id`/`template_name`/`template_color` track which template a workout is based on (nullable)
+- `workout_sets` - Sets within workouts (workout_id, exercise_id, set_number, reps, weight, rest_seconds, speed, duration_seconds, incline, rpe, completed, created_at)
+- `workout_templates` - Workout templates (user_id, name, color, exercises[{exercise_id, order, sets[]}], created_at, updated_at)
 - `body_records` - Daily body measurements (user_id, date, weight, skeletal_muscle, body_fat, created_at)
   - Doc ID: `{user_id}_{date}` for deterministic upsert (no duplicates)
 - `memos` - Daily memos (user_id, date, content, show_on_calendar, created_at)
@@ -110,6 +112,10 @@ middleware.ts           - Next.js middleware (passthrough — auth is client-sid
 - Dashboard detail panel: expandable bottom panel with 3 tabs (운동 목록, 신체정보, 메모)
   - Expands to full screen height (hides AppShell header), collapses with fast 0.2s animation
   - Header: toggle icon (up/down), date (bold) + "N번째 기록", today/routine buttons — same in both states
-  - 운동 목록 tab: exercise list grouped by exercise with set details
+  - 운동 목록 tab: exercise list grouped by exercise with set details; template features via MoreVertical dropdown:
+    - Without template: "템플릿으로 생성" (create template from current exercises) and "템플릿 불러오기" (load from saved templates)
+    - With template linked: "템플릿 수정" (edit the linked template), "새 템플릿으로 복사" (copy current exercises as new template), "템플릿 해제" (unlink template but keep exercises)
+    - Template selector popup shows all user templates with color + name; selecting replaces all exercises for that day
+    - Linked template shown on calendar cells with template color background and name
   - 신체정보 tab: 체중/골격근량/체지방 inputs with explicit [저장] button
   - 메모 tab: memo list with [추가] button → full-screen memo add view (textarea, 캘린더에서보기 checkbox, 추가 button)

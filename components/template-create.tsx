@@ -3,7 +3,8 @@
 import { useState, useRef } from "react";
 import type { Exercise, TemplateSet, SetFieldType, MuscleGroup } from "@/lib/types";
 import { SET_FIELD_LABELS, DEFAULT_SET_FIELDS, TEMPLATE_COLORS, MUSCLE_GROUP_LABELS } from "@/lib/types";
-import { addWorkoutTemplate } from "@/lib/firebase/firestore";
+import { addWorkoutTemplate, updateWorkoutTemplate } from "@/lib/firebase/firestore";
+import type { WorkoutTemplate } from "@/lib/types";
 import { ExerciseSelector } from "@/components/exercise-selector";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,7 +71,8 @@ interface TemplateCreateProps {
   exercises: Exercise[];
   currentSets: { exercise_id: string; sets: TemplateSet[] }[];
   onClose: () => void;
-  onCreated: () => void;
+  onCreated: (template: WorkoutTemplate) => void;
+  editTemplate?: WorkoutTemplate | null;
 }
 
 export function TemplateCreate({
@@ -79,9 +81,11 @@ export function TemplateCreate({
   currentSets,
   onClose,
   onCreated,
+  editTemplate,
 }: TemplateCreateProps) {
-  const [name, setName] = useState("");
-  const [color, setColor] = useState(TEMPLATE_COLORS[0]);
+  const isEditMode = !!editTemplate;
+  const [name, setName] = useState(editTemplate?.name || "");
+  const [color, setColor] = useState(editTemplate?.color || TEMPLATE_COLORS[0]);
   const [templateExercises, setTemplateExercises] = useState<TemplateExercise[]>(() => {
     return currentSets.map((cs, idx) => ({
       exercise_id: cs.exercise_id,
@@ -207,29 +211,45 @@ export function TemplateCreate({
     if (templateExercises.length === 0) return;
     setSaving(true);
     try {
-      await addWorkoutTemplate({
-        user_id: userId,
-        name: name.trim(),
-        color,
-        exercises: templateExercises.map((te) => ({
+      const exercisesData = templateExercises.map((te) => ({
+        exercise_id: te.exercise_id,
+        order: te.order,
+        sets: te.sets.map((s) => ({
           exercise_id: te.exercise_id,
-          order: te.order,
-          sets: te.sets.map((s) => ({
-            exercise_id: te.exercise_id,
-            set_number: s.set_number,
-            weight: s.weight,
-            reps: s.reps,
-            rest_seconds: s.rest_seconds,
-            speed: s.speed,
-            duration_seconds: s.duration_seconds,
-            incline: s.incline,
-            rpe: s.rpe,
-          })),
+          set_number: s.set_number,
+          weight: s.weight,
+          reps: s.reps,
+          rest_seconds: s.rest_seconds,
+          speed: s.speed,
+          duration_seconds: s.duration_seconds,
+          incline: s.incline,
+          rpe: s.rpe,
         })),
-      });
-      onCreated();
+      }));
+      if (isEditMode && editTemplate) {
+        await updateWorkoutTemplate(editTemplate.id, {
+          name: name.trim(),
+          color,
+          exercises: exercisesData,
+        });
+        onCreated({
+          ...editTemplate,
+          name: name.trim(),
+          color,
+          exercises: exercisesData,
+          updated_at: new Date().toISOString(),
+        });
+      } else {
+        const created = await addWorkoutTemplate({
+          user_id: userId,
+          name: name.trim(),
+          color,
+          exercises: exercisesData,
+        });
+        onCreated(created);
+      }
     } catch (err) {
-      console.error("Template create error:", err);
+      console.error("Template save error:", err);
     } finally {
       setSaving(false);
     }
@@ -246,7 +266,7 @@ export function TemplateCreate({
         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onClose} data-testid="button-template-back">
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <h1 className="text-lg font-bold flex-1">템플릿 생성</h1>
+        <h1 className="text-lg font-bold flex-1">{isEditMode ? "템플릿 수정" : "템플릿 생성"}</h1>
       </div>
 
       <div className="flex-1 overflow-y-auto scrollbar-hide">
@@ -429,7 +449,7 @@ export function TemplateCreate({
           data-testid="button-create-template"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          템플릿 생성
+          {isEditMode ? "템플릿 저장" : "템플릿 생성"}
         </Button>
       </div>
 

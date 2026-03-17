@@ -18,13 +18,17 @@ import {
   getBodyRecordsByMonth,
   getLatestBodyRecord,
   updateWorkoutExerciseOrder,
+  updateWorkoutFields,
   getCalendarSettings,
   saveCalendarSettings,
   DEFAULT_CALENDAR_SETTINGS,
+  getWorkoutTemplates,
+  deleteWorkout,
 } from "@/lib/firebase/firestore";
 import type {
   Workout,
   WorkoutSet,
+  WorkoutTemplate,
   Exercise,
   MuscleGroup,
   Memo,
@@ -72,6 +76,7 @@ import {
   ClipboardList,
   CircleCheck,
   MoreVertical,
+  X,
 } from "lucide-react";
 
 type DetailTab = "exercises" | "body" | "memo";
@@ -95,6 +100,8 @@ interface DayInfo {
   bodySkeletalMuscle: number | null;
   bodyFat: number | null;
   memoText: string | null;
+  templateName: string | null;
+  templateColor: string | null;
 }
 
 let _dashCache: {
@@ -157,6 +164,9 @@ export default function DashboardPage() {
   const [exerciseSelectorOpen, setExerciseSelectorOpen] = useState(false);
   const [templateCreateOpen, setTemplateCreateOpen] = useState(false);
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
+  const [templateSelectorOpen, setTemplateSelectorOpen] = useState(false);
+  const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
+  const [editingTemplate, setEditingTemplate] = useState<WorkoutTemplate | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: "exercise" | "memo"; id: string; label: string } | null>(null);
   const [expandedExercises, setExpandedExercises] = useState<Set<string>>(
     new Set(),
@@ -260,16 +270,18 @@ export default function DashboardPage() {
     }
     const fetchData = async () => {
       try {
-        const [w, s, e, cs] = await Promise.all([
+        const [w, s, e, cs, tmpl] = await Promise.all([
           getWorkouts(user.uid).catch(() => [] as Workout[]),
           getWorkoutSetsByUser(user.uid).catch(() => [] as WorkoutSet[]),
           getExercises(user.uid).catch(() => [] as Exercise[]),
           getCalendarSettings(user.uid).catch(() => ({ ...DEFAULT_CALENDAR_SETTINGS })),
+          getWorkoutTemplates(user.uid).catch(() => [] as WorkoutTemplate[]),
         ]);
         setWorkouts(w);
         setSets(s);
         setExercises(e);
         setCalendarSettings(cs);
+        setTemplates(tmpl);
         _dashCache = { uid: user.uid, workouts: w, sets: s, exercises: e, calendarSettings: cs };
       } catch (err) {
         console.error("Dashboard fetch error:", err);
@@ -422,6 +434,10 @@ export default function DashboardPage() {
         performed_at: selectedDateStr,
         duration_minutes: null,
         notes: null,
+        exercise_order: [],
+        template_id: null,
+        template_name: null,
+        template_color: null,
       });
       const setsToCreate: Omit<WorkoutSet, "id" | "created_at">[] = [];
       selectedExercises.forEach((ex) => {
@@ -699,7 +715,13 @@ export default function DashboardPage() {
         bodySkeletalMuscle: null,
         bodyFat: null,
         memoText: null,
+        templateName: null,
+        templateColor: null,
       };
+      if (w.template_id && w.template_name) {
+        existing.templateName = w.template_name;
+        existing.templateColor = w.template_color;
+      }
       if (!dayMgSets.has(key)) dayMgSets.set(key, new Map());
       if (!dayMgExercises.has(key)) dayMgExercises.set(key, new Map());
       const mgCounts = dayMgSets.get(key)!;
@@ -738,6 +760,8 @@ export default function DashboardPage() {
           bodySkeletalMuscle: null,
           bodyFat: null,
           memoText: null,
+          templateName: null,
+          templateColor: null,
         });
       }
       return map.get(key)!;
@@ -1020,9 +1044,16 @@ export default function DashboardPage() {
                             );
                           }
                           if (section === "workout") {
-                            if (info.muscleGroups.length === 0) return null;
+                            if (info.muscleGroups.length === 0 && !info.templateName) return null;
                             return (
                               <div key="workout" className="space-y-px">
+                                {info.templateName && (
+                                  <div className="rounded-sm px-0.5 py-px" style={{ backgroundColor: info.templateColor ? `${info.templateColor}30` : undefined }}>
+                                    <p style={{ fontSize: `${calendarSettings.fontSize}px`, color: info.templateColor || undefined }} className="truncate text-left leading-tight font-medium">
+                                      {info.templateName}
+                                    </p>
+                                  </div>
+                                )}
                                 {info.muscleGroups.map((mg) => (
                                   <div
                                     key={mg.name}
@@ -1100,6 +1131,113 @@ export default function DashboardPage() {
       return aMin - bMin;
     });
   }, [groupedByExercise, dayWorkouts]);
+
+  const dayTemplateInfo = useMemo(() => {
+    const w = dayWorkouts[0];
+    if (!w || !w.template_id) return null;
+    return { id: w.template_id, name: w.template_name || "", color: w.template_color || "#3B82F6" };
+  }, [dayWorkouts]);
+
+  const handleLoadTemplate = async (template: WorkoutTemplate) => {
+    if (!user) return;
+    const confirmed = window.confirm(`'${template.name}' 템플릿으로 운동목록을 변경하시겠습니까?`);
+    if (!confirmed) return;
+    setTemplateSelectorOpen(false);
+    try {
+      for (const w of dayWorkouts) {
+        await deleteWorkout(w.id);
+      }
+      const dayWIds = new Set(dayWorkouts.map((dw) => dw.id));
+      setSets((prev) => prev.filter((s) => !dayWIds.has(s.workout_id)));
+      setWorkouts((prev) => prev.filter((w) => !dayWIds.has(w.id)));
+
+      const exerciseOrder = template.exercises
+        .sort((a, b) => a.order - b.order)
+        .map((te) => te.exercise_id);
+
+      const workout = await addWorkout({
+        user_id: user.uid,
+        title: template.name,
+        performed_at: selectedDateStr,
+        duration_minutes: null,
+        notes: null,
+        exercise_order: exerciseOrder,
+        template_id: template.id,
+        template_name: template.name,
+        template_color: template.color,
+      });
+
+      const setsToCreate: Omit<WorkoutSet, "id" | "created_at">[] = [];
+      template.exercises
+        .sort((a, b) => a.order - b.order)
+        .forEach((te) => {
+          te.sets.forEach((s) => {
+            setsToCreate.push({
+              workout_id: workout.id,
+              exercise_id: te.exercise_id,
+              set_number: s.set_number,
+              reps: s.reps,
+              weight: s.weight,
+              rest_seconds: s.rest_seconds,
+              speed: s.speed ?? null,
+              duration_seconds: s.duration_seconds ?? null,
+              incline: s.incline ?? null,
+              rpe: s.rpe ?? null,
+              completed: false,
+            });
+          });
+        });
+
+      const createdSets = await addWorkoutSets(setsToCreate);
+      setWorkouts((prev) => [workout, ...prev]);
+      setSets((prev) => [...prev, ...createdSets]);
+
+      const newExIds = new Set(template.exercises.map((te) => te.exercise_id));
+      setExercises((prev) => {
+        const existingIds = new Set(prev.map((e) => e.id));
+        const missing = [...newExIds].filter((id) => !existingIds.has(id));
+        if (missing.length === 0) return prev;
+        return prev;
+      });
+    } catch (err) {
+      console.error("Template load error:", err);
+    }
+  };
+
+  const handleUnlinkTemplate = async () => {
+    const w = dayWorkouts[0];
+    if (!w) return;
+    try {
+      await updateWorkoutFields(w.id, {
+        template_id: null as any,
+        template_name: null as any,
+        template_color: null as any,
+      });
+      setWorkouts((prev) =>
+        prev.map((wo) =>
+          wo.id === w.id ? { ...wo, template_id: null, template_name: null, template_color: null } : wo
+        )
+      );
+    } catch (err) {
+      console.error("Unlink template error:", err);
+    }
+    setTemplateMenuOpen(false);
+  };
+
+  const handleOpenTemplateEdit = () => {
+    if (!dayTemplateInfo) return;
+    const tmpl = templates.find((t) => t.id === dayTemplateInfo.id);
+    if (!tmpl) return;
+    setEditingTemplate(tmpl);
+    setTemplateCreateOpen(true);
+    setTemplateMenuOpen(false);
+  };
+
+  const handleCopyAsNewTemplate = () => {
+    setEditingTemplate(null);
+    setTemplateCreateOpen(true);
+    setTemplateMenuOpen(false);
+  };
 
   const settingsSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1473,8 +1611,15 @@ export default function DashboardPage() {
       <div className="px-4 py-4 space-y-4">
         <div>
           <div className="flex items-center justify-between mb-2">
-            <h2 className="text-base font-bold" data-testid="text-section-title">
-              운동 기록
+            <h2 className="text-base font-bold flex items-center gap-2" data-testid="text-section-title">
+              {dayTemplateInfo ? (
+                <>
+                  <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: dayTemplateInfo.color }} />
+                  {dayTemplateInfo.name}
+                </>
+              ) : (
+                "운동 기록"
+              )}
             </h2>
             <div className="flex items-center gap-2">
               {totalDuration > 0 && (
@@ -1497,24 +1642,55 @@ export default function DashboardPage() {
                   <>
                     <div className="fixed inset-0 z-[40]" onClick={() => setTemplateMenuOpen(false)} />
                     <div className="absolute right-0 top-8 z-[41] bg-background border rounded-lg shadow-lg py-1 w-40" data-testid="template-dropdown">
-                      <button
-                        className="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 transition-colors"
-                        onClick={() => {
-                          setTemplateMenuOpen(false);
-                          setTemplateCreateOpen(true);
-                        }}
-                        data-testid="menu-template-create"
-                      >
-                        템플릿으로 생성
-                      </button>
-                      <button
-                        className="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 transition-colors text-muted-foreground"
-                        onClick={() => setTemplateMenuOpen(false)}
-                        data-testid="menu-template-load"
-                        disabled
-                      >
-                        템플릿 불러오기
-                      </button>
+                      {dayTemplateInfo ? (
+                        <>
+                          <button
+                            className="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 transition-colors"
+                            onClick={handleOpenTemplateEdit}
+                            data-testid="menu-template-edit"
+                          >
+                            템플릿 수정
+                          </button>
+                          <button
+                            className="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 transition-colors"
+                            onClick={handleCopyAsNewTemplate}
+                            data-testid="menu-template-copy"
+                          >
+                            새 템플릿으로 복사
+                          </button>
+                          <button
+                            className="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 transition-colors text-destructive"
+                            onClick={handleUnlinkTemplate}
+                            data-testid="menu-template-unlink"
+                          >
+                            템플릿 해제
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            className="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 transition-colors"
+                            onClick={() => {
+                              setTemplateMenuOpen(false);
+                              setEditingTemplate(null);
+                              setTemplateCreateOpen(true);
+                            }}
+                            data-testid="menu-template-create"
+                          >
+                            템플릿으로 생성
+                          </button>
+                          <button
+                            className="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 transition-colors"
+                            onClick={() => {
+                              setTemplateMenuOpen(false);
+                              setTemplateSelectorOpen(true);
+                            }}
+                            data-testid="menu-template-load"
+                          >
+                            템플릿 불러오기
+                          </button>
+                        </>
+                      )}
                     </div>
                   </>
                 )}
@@ -1854,25 +2030,97 @@ export default function DashboardPage() {
       />
       {templateCreateOpen && (
         <TemplateCreate
-          userId={user.uid}
+          userId={user!.uid}
           exercises={exercises}
-          currentSets={sortedExerciseEntries.map(([exId, exSets]) => ({
-            exercise_id: exId,
-            sets: exSets.sort((a, b) => a.set_number - b.set_number).map((s) => ({
-              exercise_id: s.exercise_id,
-              set_number: s.set_number,
-              weight: s.weight,
-              reps: s.reps,
-              rest_seconds: s.rest_seconds,
-              speed: s.speed,
-              duration_seconds: s.duration_seconds,
-              incline: s.incline,
-              rpe: s.rpe,
-            })),
-          }))}
-          onClose={() => setTemplateCreateOpen(false)}
-          onCreated={() => setTemplateCreateOpen(false)}
+          editTemplate={editingTemplate}
+          currentSets={editingTemplate
+            ? editingTemplate.exercises.sort((a, b) => a.order - b.order).map((te) => ({
+                exercise_id: te.exercise_id,
+                sets: te.sets,
+              }))
+            : sortedExerciseEntries.map(([exId, exSets]) => ({
+                exercise_id: exId,
+                sets: exSets.sort((a, b) => a.set_number - b.set_number).map((s) => ({
+                  exercise_id: s.exercise_id,
+                  set_number: s.set_number,
+                  weight: s.weight,
+                  reps: s.reps,
+                  rest_seconds: s.rest_seconds,
+                  speed: s.speed,
+                  duration_seconds: s.duration_seconds,
+                  incline: s.incline,
+                  rpe: s.rpe,
+                })),
+              }))
+          }
+          onClose={() => {
+            setTemplateCreateOpen(false);
+            setEditingTemplate(null);
+          }}
+          onCreated={(tmpl) => {
+            setTemplateCreateOpen(false);
+            setEditingTemplate(null);
+            setTemplates((prev) => {
+              const exists = prev.findIndex((t) => t.id === tmpl.id);
+              if (exists >= 0) {
+                return prev.map((t) => t.id === tmpl.id ? tmpl : t);
+              }
+              return [tmpl, ...prev];
+            });
+            if (dayTemplateInfo && dayTemplateInfo.id === tmpl.id) {
+              setWorkouts((prev) =>
+                prev.map((w) =>
+                  w.template_id === tmpl.id
+                    ? { ...w, template_name: tmpl.name, template_color: tmpl.color }
+                    : w
+                )
+              );
+              updateWorkoutFields(dayWorkouts[0]?.id, {
+                template_name: tmpl.name,
+                template_color: tmpl.color,
+              }).catch(console.error);
+            }
+          }}
         />
+      )}
+      {templateSelectorOpen && (
+        <div className="fixed inset-0 z-[55] bg-black/50 flex items-end justify-center" onClick={() => setTemplateSelectorOpen(false)}>
+          <div
+            className="w-full max-w-lg bg-background rounded-t-2xl flex flex-col max-h-[60dvh] safe-area-bottom"
+            onClick={(e) => e.stopPropagation()}
+            data-testid="template-selector"
+          >
+            <div className="px-4 py-3 border-b flex items-center justify-between">
+              <h3 className="text-base font-bold">템플릿 선택</h3>
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setTemplateSelectorOpen(false)}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-4 py-3">
+              {templates.length === 0 ? (
+                <div className="text-center py-8">
+                  <Dumbbell className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground">생성된 템플릿이 없습니다</p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {templates.map((tmpl) => (
+                    <button
+                      key={tmpl.id}
+                      className="w-full flex items-center gap-3 px-3 py-3 rounded-lg border hover:bg-muted/30 transition-colors text-left"
+                      onClick={() => handleLoadTemplate(tmpl)}
+                      data-testid={`template-item-${tmpl.id}`}
+                    >
+                      <span className="w-4 h-4 rounded-full shrink-0" style={{ backgroundColor: tmpl.color }} />
+                      <span className="text-sm font-medium flex-1 truncate">{tmpl.name}</span>
+                      <span className="text-xs text-muted-foreground shrink-0">{tmpl.exercises.length}종목</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
       <WorkoutHistoryCalendar
         open={historyCalendarOpen}

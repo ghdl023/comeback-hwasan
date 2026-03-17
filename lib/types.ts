@@ -77,6 +77,9 @@ export interface Workout {
   duration_minutes: number | null;
   notes: string | null;
   exercise_order: string[];
+  template_id: string | null;
+  template_name: string | null;
+  template_color: string | null;
   created_at: string;
 }
 

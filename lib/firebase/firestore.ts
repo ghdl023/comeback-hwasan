@@ -333,6 +333,14 @@ export async function deleteExercise(id: string): Promise<void> {
   await deleteDoc(doc(db, "exercises", id));
 }
 
+function normalizeWorkout(w: Workout): Workout {
+  if (!w.exercise_order) w.exercise_order = [];
+  if (!w.template_id) w.template_id = null;
+  if (!w.template_name) w.template_name = null;
+  if (!w.template_color) w.template_color = null;
+  return w;
+}
+
 export async function getWorkouts(
   userId: string,
   limitCount?: number
@@ -346,11 +354,7 @@ export async function getWorkouts(
     q = query(q, firestoreLimit(limitCount));
   }
   const snap = await getDocs(q);
-  return snap.docs.map((d) => {
-    const w = serializeDoc<Workout>(d.id, d.data());
-    if (!w.exercise_order) w.exercise_order = [];
-    return w;
-  });
+  return snap.docs.map((d) => normalizeWorkout(serializeDoc<Workout>(d.id, d.data())));
 }
 
 export async function getWorkout(id: string, userId: string): Promise<Workout | null> {
@@ -358,9 +362,7 @@ export async function getWorkout(id: string, userId: string): Promise<Workout | 
   if (!snap.exists()) return null;
   const data = snap.data();
   if (data.user_id !== userId) return null;
-  const w = serializeDoc<Workout>(snap.id, data);
-  if (!w.exercise_order) w.exercise_order = [];
-  return w;
+  return normalizeWorkout(serializeDoc<Workout>(snap.id, data));
 }
 
 export async function addWorkout(
@@ -380,6 +382,14 @@ export async function updateWorkoutExerciseOrder(
 ): Promise<void> {
   const ref = doc(db, "workouts", workoutId);
   await updateDoc(ref, { exercise_order: exerciseOrder });
+}
+
+export async function updateWorkoutFields(
+  workoutId: string,
+  data: Partial<Pick<Workout, "title" | "template_id" | "template_name" | "template_color" | "exercise_order">>
+): Promise<void> {
+  const ref = doc(db, "workouts", workoutId);
+  await updateDoc(ref, data);
 }
 
 export async function deleteExerciseSetsFromWorkouts(
@@ -787,6 +797,14 @@ export async function addWorkoutTemplate(
     updated_at: now,
   });
   return { id: docRef.id, ...data, created_at: now, updated_at: now };
+}
+
+export async function updateWorkoutTemplate(
+  id: string,
+  data: Partial<Omit<WorkoutTemplate, "id" | "created_at">>
+): Promise<void> {
+  const ref = doc(db, "workout_templates", id);
+  await updateDoc(ref, { ...data, updated_at: new Date().toISOString() });
 }
 
 export async function deleteWorkoutTemplate(id: string): Promise<void> {
