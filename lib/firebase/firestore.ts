@@ -810,3 +810,28 @@ export async function updateWorkoutTemplate(
 export async function deleteWorkoutTemplate(id: string): Promise<void> {
   await deleteDoc(doc(db, "workout_templates", id));
 }
+
+export async function unlinkWorkoutsByTemplateId(
+  userId: string,
+  templateId: string
+): Promise<string[]> {
+  const q = query(
+    collection(db, "workouts"),
+    where("user_id", "==", userId),
+    where("template_id", "==", templateId)
+  );
+  const snap = await getDocs(q);
+  if (snap.empty) return [];
+  const batch = writeBatch(db);
+  const updatedIds: string[] = [];
+  snap.docs.forEach((d) => {
+    batch.update(d.ref, {
+      template_id: null,
+      template_name: null,
+      template_color: null,
+    });
+    updatedIds.push(d.id);
+  });
+  await batch.commit();
+  return updatedIds;
+}

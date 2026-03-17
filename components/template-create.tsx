@@ -72,6 +72,7 @@ interface TemplateCreateProps {
   currentSets: { exercise_id: string; sets: TemplateSet[] }[];
   onClose: () => void;
   onCreated: (template: WorkoutTemplate) => void;
+  onDelete?: (templateId: string) => void;
   editTemplate?: WorkoutTemplate | null;
 }
 
@@ -81,9 +82,11 @@ export function TemplateCreate({
   currentSets,
   onClose,
   onCreated,
+  onDelete,
   editTemplate,
 }: TemplateCreateProps) {
   const isEditMode = !!editTemplate;
+  const [deleting, setDeleting] = useState(false);
   const [name, setName] = useState(editTemplate?.name || "");
   const [color, setColor] = useState(editTemplate?.color || TEMPLATE_COLORS[0]);
   const [templateExercises, setTemplateExercises] = useState<TemplateExercise[]>(() => {
@@ -441,16 +444,33 @@ export function TemplateCreate({
         </div>
       </div>
 
-      <div className="px-4 py-3 border-t shrink-0 safe-area-bottom">
+      <div className="px-4 py-3 border-t shrink-0 safe-area-bottom space-y-2">
         <Button
           className="w-full h-11 text-sm font-bold gap-2"
-          disabled={!name.trim() || templateExercises.length === 0 || saving}
+          disabled={!name.trim() || templateExercises.length === 0 || saving || deleting}
           onClick={handleCreate}
           data-testid="button-create-template"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           {isEditMode ? "템플릿 저장" : "템플릿 생성"}
         </Button>
+        {isEditMode && onDelete && editTemplate && (
+          <Button
+            variant="outline"
+            className="w-full h-11 text-sm font-bold gap-2 text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600"
+            disabled={saving || deleting}
+            onClick={() => {
+              const confirmed = window.confirm(`'${editTemplate.name}' 템플릿을 삭제하시겠습니까?\n연결된 운동기록의 운동목록은 유지됩니다.`);
+              if (!confirmed) return;
+              setDeleting(true);
+              onDelete(editTemplate.id);
+            }}
+            data-testid="button-delete-template"
+          >
+            {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+            템플릿 삭제
+          </Button>
+        )}
       </div>
 
       {bulkEditExercise && (

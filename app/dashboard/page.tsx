@@ -24,6 +24,8 @@ import {
   DEFAULT_CALENDAR_SETTINGS,
   getWorkoutTemplates,
   deleteWorkout,
+  deleteWorkoutTemplate,
+  unlinkWorkoutsByTemplateId,
 } from "@/lib/firebase/firestore";
 import type {
   Workout,
@@ -1224,6 +1226,28 @@ export default function DashboardPage() {
     setTemplateMenuOpen(false);
   };
 
+  const handleDeleteTemplate = async (templateId: string) => {
+    if (!user) return;
+    try {
+      const unlinkedIds = await unlinkWorkoutsByTemplateId(user.uid, templateId);
+      await deleteWorkoutTemplate(templateId);
+      setTemplates((prev) => prev.filter((t) => t.id !== templateId));
+      if (unlinkedIds.length > 0) {
+        setWorkouts((prev) =>
+          prev.map((w) =>
+            unlinkedIds.includes(w.id)
+              ? { ...w, template_id: null, template_name: null, template_color: null }
+              : w
+          )
+        );
+      }
+      setTemplateCreateOpen(false);
+      setEditingTemplate(null);
+    } catch (err) {
+      console.error("Delete template error:", err);
+    }
+  };
+
   const handleOpenTemplateEdit = () => {
     if (!dayTemplateInfo) return;
     const tmpl = templates.find((t) => t.id === dayTemplateInfo.id);
@@ -2081,6 +2105,7 @@ export default function DashboardPage() {
               }).catch(console.error);
             }
           }}
+          onDelete={handleDeleteTemplate}
         />
       )}
       {templateSelectorOpen && (
