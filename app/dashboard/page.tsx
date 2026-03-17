@@ -112,6 +112,7 @@ let _dashCache: {
   sets: WorkoutSet[];
   exercises: Exercise[];
   calendarSettings: CalendarSettings;
+  templates: WorkoutTemplate[];
 } | null = null;
 
 export default function DashboardPage() {
@@ -167,7 +168,7 @@ export default function DashboardPage() {
   const [templateCreateOpen, setTemplateCreateOpen] = useState(false);
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
   const [templateSelectorOpen, setTemplateSelectorOpen] = useState(false);
-  const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
+  const [templates, setTemplates] = useState<WorkoutTemplate[]>(hasCached ? _dashCache!.templates : []);
   const [editingTemplate, setEditingTemplate] = useState<WorkoutTemplate | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: "exercise" | "memo"; id: string; label: string } | null>(null);
   const [expandedExercises, setExpandedExercises] = useState<Set<string>>(
@@ -284,7 +285,7 @@ export default function DashboardPage() {
         setExercises(e);
         setCalendarSettings(cs);
         setTemplates(tmpl);
-        _dashCache = { uid: user.uid, workouts: w, sets: s, exercises: e, calendarSettings: cs };
+        _dashCache = { uid: user.uid, workouts: w, sets: s, exercises: e, calendarSettings: cs, templates: tmpl };
       } catch (err) {
         console.error("Dashboard fetch error:", err);
       } finally {

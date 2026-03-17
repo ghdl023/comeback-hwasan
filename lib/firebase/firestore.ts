@@ -780,11 +780,12 @@ export async function updateBugReportStatus(id: string, status: BugReportStatus)
 export async function getWorkoutTemplates(userId: string): Promise<WorkoutTemplate[]> {
   const q = query(
     collection(db, "workout_templates"),
-    where("user_id", "==", userId),
-    orderBy("created_at", "desc")
+    where("user_id", "==", userId)
   );
   const snap = await getDocs(q);
-  return snap.docs.map((d) => serializeDoc<WorkoutTemplate>(d.id, d.data()));
+  const results = snap.docs.map((d) => serializeDoc<WorkoutTemplate>(d.id, d.data()));
+  results.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+  return results;
 }
 
 export async function addWorkoutTemplate(
