@@ -242,7 +242,7 @@ export function CalendarSettingsModal({
                 />
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm font-bold">벚꽃 애니메이션 효과</span>
+                <span className="text-sm font-bold">애니메이션 효과</span>
                 <Switch
                   checked={settings.showQuoteAnimation}
                   onCheckedChange={(c) => onSettingsChange({ ...settings, showQuoteAnimation: c })}
