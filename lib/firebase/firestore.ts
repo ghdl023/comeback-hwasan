@@ -653,6 +653,7 @@ export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
   showTotalSets: false,
   muscleGroupDisplayMode: "sets",
   showQuoteIcon: true,
+  showQuoteAnimation: true,
   quoteIntervalSeconds: 30,
   quoteIconId: "cm01",
 };
@@ -697,6 +698,7 @@ export async function getCalendarSettings(userId: string): Promise<CalendarSetti
     showTotalSets: typeof data.showTotalSets === "boolean" ? data.showTotalSets : DEFAULT_CALENDAR_SETTINGS.showTotalSets,
     muscleGroupDisplayMode: muscleGroupDisplayMode as CalendarSettings["muscleGroupDisplayMode"],
     showQuoteIcon: typeof data.showQuoteIcon === "boolean" ? data.showQuoteIcon : DEFAULT_CALENDAR_SETTINGS.showQuoteIcon,
+    showQuoteAnimation: typeof data.showQuoteAnimation === "boolean" ? data.showQuoteAnimation : DEFAULT_CALENDAR_SETTINGS.showQuoteAnimation,
     quoteIntervalSeconds,
     quoteIconId,
   };

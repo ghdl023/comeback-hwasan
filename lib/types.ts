@@ -270,6 +270,7 @@ export interface CalendarSettings {
   showTotalSets: boolean;
   muscleGroupDisplayMode: MuscleGroupDisplayMode;
   showQuoteIcon: boolean;
+  showQuoteAnimation: boolean;
   quoteIntervalSeconds: number;
   quoteIconId: string;
 }

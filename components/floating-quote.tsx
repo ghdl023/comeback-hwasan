@@ -52,6 +52,7 @@ export function FloatingQuote() {
   const [fadeOut, setFadeOut] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [showCloseBtn, setShowCloseBtn] = useState(false);
+  const [animationEnabled, setAnimationEnabled] = useState(true);
 
   const [position, setPosition] = useState({ x: -1, y: -1 });
 
@@ -104,6 +105,7 @@ export function FloatingQuote() {
     getCalendarSettings(user.uid).then((s) => {
       setIntervalSeconds(s.quoteIntervalSeconds);
       setIconSrc(getQuoteIconSrc(s.quoteIconId));
+      setAnimationEnabled(s.showQuoteAnimation !== false);
       settingsRef.current = { showQuoteIcon: s.showQuoteIcon };
       if (!s.showQuoteIcon) setHidden(true);
     }).catch(() => {});
@@ -122,13 +124,19 @@ export function FloatingQuote() {
       const val = (e as CustomEvent).detail;
       if (typeof val === "boolean") setHidden(!val);
     };
+    const handleAnimation = (e: Event) => {
+      const val = (e as CustomEvent).detail;
+      if (typeof val === "boolean") setAnimationEnabled(val);
+    };
     window.addEventListener("quote-interval-changed", handleInterval);
     window.addEventListener("quote-icon-changed", handleIcon);
     window.addEventListener("quote-visibility-changed", handleVisibility);
+    window.addEventListener("quote-animation-changed", handleAnimation);
     return () => {
       window.removeEventListener("quote-interval-changed", handleInterval);
       window.removeEventListener("quote-icon-changed", handleIcon);
       window.removeEventListener("quote-visibility-changed", handleVisibility);
+      window.removeEventListener("quote-animation-changed", handleAnimation);
     };
   }, []);
 
@@ -285,9 +293,9 @@ export function FloatingQuote() {
 
   return (
     <>
-      {visible && currentQuote && petalImages.length > 0 && (
+      {visible && currentQuote && animationEnabled && petalImages.length > 0 && (
         <div
-          className={`fixed inset-0 z-[48] pointer-events-none transition-opacity duration-500 ${fadeOut ? "opacity-0" : "opacity-100"}`}
+          className={`fixed inset-0 z-[9998] pointer-events-none transition-opacity duration-500 ${fadeOut ? "opacity-0" : "opacity-100"}`}
         >
           <Snowfall
             snowflakeCount={35}
@@ -303,7 +311,7 @@ export function FloatingQuote() {
 
       {visible && currentQuote && (
         <div
-          className={`fixed z-[49] transition-opacity duration-400 ${fadeOut ? "opacity-0" : "opacity-100"}`}
+          className={`fixed z-[9999] transition-opacity duration-400 ${fadeOut ? "opacity-0" : "opacity-100"}`}
           style={{
             left: bubbleLeft,
             bottom: bubbleBottom,
@@ -342,7 +350,7 @@ export function FloatingQuote() {
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        className="fixed z-50 rounded-full shadow-lg hover:shadow-xl flex items-center justify-center cursor-grab active:cursor-grabbing select-none touch-none"
+        className="fixed z-[10000] rounded-full shadow-lg hover:shadow-xl flex items-center justify-center cursor-grab active:cursor-grabbing select-none touch-none"
         style={{
           left: position.x,
           top: position.y,

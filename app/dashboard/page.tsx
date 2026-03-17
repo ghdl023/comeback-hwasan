@@ -1278,6 +1278,7 @@ export default function DashboardPage() {
       window.dispatchEvent(new CustomEvent("quote-interval-changed", { detail: newSettings.quoteIntervalSeconds }));
       window.dispatchEvent(new CustomEvent("quote-icon-changed", { detail: newSettings.quoteIconId }));
       window.dispatchEvent(new CustomEvent("quote-visibility-changed", { detail: newSettings.showQuoteIcon }));
+      window.dispatchEvent(new CustomEvent("quote-animation-changed", { detail: newSettings.showQuoteAnimation }));
     },
     [user],
   );

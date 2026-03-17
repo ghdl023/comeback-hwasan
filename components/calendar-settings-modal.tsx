@@ -232,13 +232,23 @@ export function CalendarSettingsModal({
           </div>
 
           <div className="border-t pt-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-bold">청명 아이콘 버튼 표시</span>
-              <Switch
-                checked={settings.showQuoteIcon}
-                onCheckedChange={(c) => onSettingsChange({ ...settings, showQuoteIcon: c })}
-                data-testid="toggle-show-quote-icon"
-              />
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-bold">청명 아이콘 버튼 표시</span>
+                <Switch
+                  checked={settings.showQuoteIcon}
+                  onCheckedChange={(c) => onSettingsChange({ ...settings, showQuoteIcon: c })}
+                  data-testid="toggle-show-quote-icon"
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-bold">벚꽃 애니메이션 효과</span>
+                <Switch
+                  checked={settings.showQuoteAnimation}
+                  onCheckedChange={(c) => onSettingsChange({ ...settings, showQuoteAnimation: c })}
+                  data-testid="toggle-show-quote-animation"
+                />
+              </div>
             </div>
           </div>
 
