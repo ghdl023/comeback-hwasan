@@ -36,7 +36,7 @@ import {
   Circle,
   Pause,
   ClipboardList,
-  ExternalLink,
+  Search,
 } from "lucide-react";
 import { FloatingTimer } from "@/components/floating-timer";
 
@@ -544,7 +544,7 @@ export function SetEditor({
               }}
               data-testid="button-youtube-search"
             >
-              <ExternalLink className="h-5 w-5 text-muted-foreground" />
+              <Search className="h-5 w-5 text-muted-foreground" />
             </button>
           </div>
           {exercise?.muscle_group && (
