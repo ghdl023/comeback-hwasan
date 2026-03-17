@@ -35,9 +35,9 @@ import {
   Timer,
   Circle,
   Pause,
-  StickyNote,
+  ClipboardList,
+  ExternalLink,
 } from "lucide-react";
-import { SiYoutube } from "react-icons/si";
 import { FloatingTimer } from "@/components/floating-timer";
 
 interface DayExerciseInfo {
@@ -528,15 +528,14 @@ export function SetEditor({
             <Dumbbell className="h-5 w-5 text-primary" />
             <h2 className="text-lg font-bold flex-1">{exercise?.name || "운동"}</h2>
             <button
-              className="shrink-0 active:scale-90 transition-transform w-6 h-6 rounded bg-amber-400 flex items-center justify-center"
+              className="shrink-0 active:scale-90 transition-transform flex items-center justify-center"
               onClick={openExerciseMemo}
               data-testid="button-exercise-memo"
             >
-              <StickyNote className="h-3.5 w-3.5 text-white" />
+              <ClipboardList className="h-5 w-5 text-muted-foreground" />
             </button>
-            <div className="w-1.5" />
             <button
-              className="shrink-0 active:scale-90 transition-transform w-6 h-6 rounded border border-gray-300 dark:border-gray-600 flex items-center justify-center"
+              className="shrink-0 active:scale-90 transition-transform flex items-center justify-center"
               onClick={() => {
                 const name = exercise?.name || "운동";
                 const searchName = name.includes(":") ? name.split(":")[0] : name;
@@ -545,7 +544,7 @@ export function SetEditor({
               }}
               data-testid="button-youtube-search"
             >
-              <SiYoutube className="h-3.5 w-3.5 text-[#FF0000]" />
+              <ExternalLink className="h-5 w-5 text-muted-foreground" />
             </button>
           </div>
           {exercise?.muscle_group && (
@@ -981,7 +980,7 @@ export function SetEditor({
                   </div>
                 ) : exerciseMemos.length === 0 ? (
                   <Card className="p-8 text-center space-y-2">
-                    <StickyNote className="h-8 w-8 text-muted-foreground mx-auto" />
+                    <ClipboardList className="h-8 w-8 text-muted-foreground mx-auto" />
                     <p className="text-sm text-muted-foreground">메모가 없습니다</p>
                   </Card>
                 ) : (
