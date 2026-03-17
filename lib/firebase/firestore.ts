@@ -121,6 +121,7 @@ function normalizeWorkoutSet(ws: WorkoutSet): WorkoutSet {
     speed: ws.speed ?? null,
     duration_seconds: ws.duration_seconds ?? null,
     incline: ws.incline ?? null,
+    rpe: ws.rpe ?? null,
   };
 }
 
@@ -444,7 +445,7 @@ export async function getWorkoutSetsByUser(userId: string): Promise<WorkoutSet[]
 
 export async function updateWorkoutSet(
   id: string,
-  data: Partial<Pick<WorkoutSet, "weight" | "reps" | "rest_seconds" | "speed" | "duration_seconds" | "incline" | "completed" | "set_number">>
+  data: Partial<Pick<WorkoutSet, "weight" | "reps" | "rest_seconds" | "speed" | "duration_seconds" | "incline" | "rpe" | "completed" | "set_number">>
 ): Promise<void> {
   const ref = doc(db, "workout_sets", id);
   await updateDoc(ref, data);

@@ -67,6 +67,7 @@ interface LocalSet {
   speed: number | null;
   duration_seconds: number | null;
   incline: number | null;
+  rpe: number | null;
   completed: boolean;
   workout_id: string;
   exercise_id: string;
@@ -233,6 +234,7 @@ export function SetEditor({
         speed: s.speed ?? null,
         duration_seconds: s.duration_seconds ?? null,
         incline: s.incline ?? null,
+        rpe: s.rpe ?? null,
         completed: s.completed ?? false,
         workout_id: s.workout_id,
         exercise_id: s.exercise_id,
@@ -255,6 +257,7 @@ export function SetEditor({
       speed: s.speed,
       duration_seconds: s.duration_seconds,
       incline: s.incline,
+      rpe: s.rpe,
       completed: s.completed,
       created_at: sets.find((orig) => orig.id === s.id)?.created_at || new Date().toISOString(),
     }));
@@ -320,6 +323,7 @@ export function SetEditor({
         speed: setData.speed,
         duration_seconds: setData.duration_seconds,
         incline: setData.incline,
+        rpe: setData.rpe,
         completed: setData.completed,
         set_number: setData.set_number,
       }).catch(console.error);
@@ -438,6 +442,7 @@ export function SetEditor({
         speed: lastSet?.speed ?? (activeSetFields.includes("speed") ? 5 : null),
         duration_seconds: lastSet?.duration_seconds ?? (activeSetFields.includes("duration_seconds") ? 130 : null),
         incline: lastSet?.incline ?? (activeSetFields.includes("incline") ? 0 : null),
+        rpe: lastSet?.rpe ?? null,
         completed: false,
       });
       const newLocal: LocalSet = {
@@ -449,6 +454,7 @@ export function SetEditor({
         speed: lastSet?.speed ?? (activeSetFields.includes("speed") ? 5 : null),
         duration_seconds: lastSet?.duration_seconds ?? (activeSetFields.includes("duration_seconds") ? 130 : null),
         incline: lastSet?.incline ?? (activeSetFields.includes("incline") ? 0 : null),
+        rpe: lastSet?.rpe ?? null,
         completed: false,
         workout_id: workoutId,
         exercise_id: exerciseId,
@@ -476,6 +482,10 @@ export function SetEditor({
       weight: s.weight,
       reps: s.reps,
       rest_seconds: s.rest_seconds,
+      speed: s.speed,
+      duration_seconds: s.duration_seconds,
+      incline: s.incline,
+      rpe: s.rpe,
       completed: s.completed,
       created_at: sets.find((orig) => orig.id === s.id)?.created_at || new Date().toISOString(),
     }));
@@ -583,6 +593,9 @@ export function SetEditor({
                         if (field === "incline") return <span key={field} className="text-muted-foreground"><span className="font-medium text-foreground">{val ?? "-"}</span>%</span>;
                         return null;
                       })}
+                      {s.rpe != null && (
+                        <span className="text-muted-foreground"><span className="font-medium text-orange-600">RPE {s.rpe}</span></span>
+                      )}
                     </div>
 
                     <Button
@@ -609,7 +622,7 @@ export function SetEditor({
                   <div
                     className="overflow-hidden transition-all duration-200 ease-in-out"
                     style={{
-                      maxHeight: isExpanded ? "350px" : "0px",
+                      maxHeight: isExpanded ? "420px" : "0px",
                       opacity: isExpanded ? 1 : 0,
                     }}
                   >
@@ -639,6 +652,16 @@ export function SetEditor({
                           />
                         );
                       })}
+                      <RpeFieldRow
+                        value={s.rpe}
+                        onChange={(v) => {
+                          const updated = [...localSets];
+                          updated[idx] = { ...updated[idx], rpe: v };
+                          setLocalSets(updated);
+                          syncToParent(updated);
+                          debouncedSave(updated[idx]);
+                        }}
+                      />
                     </div>
                   </div>
                 </div>
@@ -779,6 +802,7 @@ export function SetEditor({
                     speed: s.speed,
                     duration_seconds: s.duration_seconds,
                     incline: s.incline,
+                    rpe: s.rpe,
                   });
                 }
               }
@@ -833,6 +857,7 @@ export function SetEditor({
                           speed: ls.speed,
                           duration_seconds: ls.duration_seconds,
                           incline: ls.incline,
+                          rpe: ls.rpe,
                           completed: ls.completed,
                           created_at: sets.find((orig) => orig.id === ls.id)?.created_at || new Date().toISOString(),
                         }));
@@ -1092,6 +1117,61 @@ function RestFieldRow({
         </Button>
         <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0" variant="outline" onClick={() => onAdjust(step)}>
           +{step}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function RpeFieldRow({
+  value,
+  onChange,
+}: {
+  value: number | null;
+  onChange: (v: number | null) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-sm text-muted-foreground w-20 shrink-0">RPE</span>
+      <div className="flex-1 flex items-center justify-end gap-2">
+        <Input
+          type="number"
+          step="0.5"
+          min="1"
+          max="10"
+          className="h-9 text-center text-sm w-20 shrink-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          placeholder="-"
+          value={value ?? ""}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === "") { onChange(null); return; }
+            const n = Number(v);
+            if (n >= 1 && n <= 10) onChange(n);
+          }}
+        />
+        <Button
+          size="sm"
+          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0"
+          variant="outline"
+          onClick={() => {
+            const cur = value ?? 5;
+            const next = Math.max(1, cur - 0.5);
+            onChange(next);
+          }}
+        >
+          -0.5
+        </Button>
+        <Button
+          size="sm"
+          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0"
+          variant="outline"
+          onClick={() => {
+            const cur = value ?? 5;
+            const next = Math.min(10, cur + 0.5);
+            onChange(next);
+          }}
+        >
+          +0.5
         </Button>
       </div>
     </div>

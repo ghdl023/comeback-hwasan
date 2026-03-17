@@ -427,6 +427,7 @@ export default function DashboardPage() {
               speed: rs.speed ?? null,
               duration_seconds: rs.duration_seconds ?? null,
               incline: rs.incline ?? null,
+              rpe: rs.rpe ?? null,
               completed: false,
             });
           });
@@ -441,6 +442,7 @@ export default function DashboardPage() {
             speed: fields.includes("speed") ? 5 : null,
             duration_seconds: fields.includes("duration_seconds") ? 130 : null,
             incline: fields.includes("incline") ? 0 : null,
+            rpe: null,
             completed: false,
           });
         }

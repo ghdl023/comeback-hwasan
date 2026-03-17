@@ -91,6 +91,7 @@ export interface WorkoutSet {
   speed: number | null;
   duration_seconds: number | null;
   incline: number | null;
+  rpe: number | null;
   completed: boolean;
   created_at: string;
 }

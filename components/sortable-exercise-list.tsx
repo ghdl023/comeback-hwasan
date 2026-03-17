@@ -148,11 +148,11 @@ function SortableExerciseCard({
         </div>
         {isExpanded && (
           <div className="px-3.5 py-1.5 border-t border-muted/40 bg-muted/20">
-            <div className="grid grid-cols-3 gap-0 text-[10px] font-medium text-muted-foreground uppercase tracking-wider pb-1">
-              <span>세트</span><span>무게 / 횟수</span><span>휴식</span>
+            <div className="grid grid-cols-4 gap-0 text-[10px] font-medium text-muted-foreground uppercase tracking-wider pb-1">
+              <span>세트</span><span>무게 / 횟수</span><span>휴식</span><span>RPE</span>
             </div>
             {[...exSets].sort((a, b) => a.set_number - b.set_number).map((s) => (
-              <div key={s.id} className="grid grid-cols-3 gap-0 text-sm py-1 border-t border-muted/30" data-testid={`row-set-${s.id}`}>
+              <div key={s.id} className="grid grid-cols-4 gap-0 text-sm py-1 border-t border-muted/30" data-testid={`row-set-${s.id}`}>
                 <span className="font-mono text-xs text-muted-foreground">{s.set_number}</span>
                 <span className="text-xs">
                   {s.weight ? `${Number(s.weight)}kg` : "-"} / {s.reps ?? "-"}회
@@ -161,6 +161,9 @@ function SortableExerciseCard({
                   {s.rest_seconds
                     ? `${String(Math.floor(s.rest_seconds / 100)).padStart(2, "0")}:${String(s.rest_seconds % 100).padStart(2, "0")}`
                     : "-"}
+                </span>
+                <span className="text-xs text-orange-600 font-medium">
+                  {s.rpe != null ? s.rpe : "-"}
                 </span>
               </div>
             ))}
