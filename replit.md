@@ -34,6 +34,7 @@ components/             - React components
   side-panel.tsx        - Slide-out side navigation panel (user info, menu, logout)
   navbar.tsx            - (deprecated, kept for reference)
   exercise-selector.tsx - Full-screen exercise selection (muscle group → exercise → sub-exercise)
+  template-create.tsx  - Template creation screen (운동 + 세트 묶음 템플릿)
   plum-blossom.tsx      - Plum blossom SVG logo
   theme-provider.tsx    - Dark mode provider
   ui/                   - shadcn/ui base components

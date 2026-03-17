@@ -1,4 +1,4 @@
-import type { BodyRecord, CalendarSettings, ExerciseMemo, Memo, Note, FeatureRequest, FeatureRequestStatus, BugReport, BugReportStatus } from "@/lib/types";
+import type { BodyRecord, CalendarSettings, ExerciseMemo, Memo, Note, FeatureRequest, FeatureRequestStatus, BugReport, BugReportStatus, WorkoutTemplate } from "@/lib/types";
 import {
   collection,
   doc,
@@ -765,4 +765,30 @@ export async function addBugReport(data: { user_id: string; user_email: string; 
 export async function updateBugReportStatus(id: string, status: BugReportStatus): Promise<void> {
   const ref = doc(db, "bugs", id);
   await updateDoc(ref, { status });
+}
+
+export async function getWorkoutTemplates(userId: string): Promise<WorkoutTemplate[]> {
+  const q = query(
+    collection(db, "workout_templates"),
+    where("user_id", "==", userId),
+    orderBy("created_at", "desc")
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => serializeDoc<WorkoutTemplate>(d.id, d.data()));
+}
+
+export async function addWorkoutTemplate(
+  data: Omit<WorkoutTemplate, "id" | "created_at" | "updated_at">
+): Promise<WorkoutTemplate> {
+  const now = new Date().toISOString();
+  const docRef = await addDoc(collection(db, "workout_templates"), {
+    ...data,
+    created_at: now,
+    updated_at: now,
+  });
+  return { id: docRef.id, ...data, created_at: now, updated_at: now };
+}
+
+export async function deleteWorkoutTemplate(id: string): Promise<void> {
+  await deleteDoc(doc(db, "workout_templates", id));
 }

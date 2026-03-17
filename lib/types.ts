@@ -211,6 +211,47 @@ export function getCategoryLabel(category: string | null | undefined): string {
   return EXERCISE_CATEGORY_LABELS[category as ExerciseCategory] || category;
 }
 
+export const TEMPLATE_COLORS = [
+  "#3B82F6",
+  "#8B5CF6",
+  "#EC4899",
+  "#EF4444",
+  "#F97316",
+  "#F59E0B",
+  "#10B981",
+  "#14B8A6",
+  "#06B6D4",
+  "#6366F1",
+  "#A855F7",
+  "#D946EF",
+] as const;
+
+export interface TemplateSet {
+  exercise_id: string;
+  set_number: number;
+  weight: number | null;
+  reps: number | null;
+  rest_seconds: number | null;
+  speed: number | null;
+  duration_seconds: number | null;
+  incline: number | null;
+  rpe: number | null;
+}
+
+export interface WorkoutTemplate {
+  id: string;
+  user_id: string;
+  name: string;
+  color: string;
+  exercises: {
+    exercise_id: string;
+    order: number;
+    sets: TemplateSet[];
+  }[];
+  created_at: string;
+  updated_at: string;
+}
+
 export type CalendarDisplayItem = "workout" | "body" | "memo";
 
 export type MuscleGroupDisplayMode = "sets" | "exercises";

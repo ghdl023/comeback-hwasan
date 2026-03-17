@@ -47,6 +47,7 @@ import { FloatingTimer } from "@/components/floating-timer";
 import { WorkoutHistoryCalendar } from "@/components/workout-history-calendar";
 import { CalendarSettingsModal } from "@/components/calendar-settings-modal";
 import { BodyInfoChart } from "@/components/body-info-chart";
+import { TemplateCreate } from "@/components/template-create";
 import { useRestTimer } from "@/components/rest-timer-context";
 import {
   Loader2,
@@ -70,6 +71,7 @@ import {
   Activity,
   ClipboardList,
   CircleCheck,
+  MoreVertical,
 } from "lucide-react";
 
 type DetailTab = "exercises" | "body" | "memo";
@@ -153,6 +155,8 @@ export default function DashboardPage() {
   const swipeSkipTransition = useRef(false);
   const monthFetchVersion = useRef(0);
   const [exerciseSelectorOpen, setExerciseSelectorOpen] = useState(false);
+  const [templateCreateOpen, setTemplateCreateOpen] = useState(false);
+  const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: "exercise" | "memo"; id: string; label: string } | null>(null);
   const [expandedExercises, setExpandedExercises] = useState<Set<string>>(
     new Set(),
@@ -169,6 +173,7 @@ export default function DashboardPage() {
   const prevSelectorRef = useRef(false);
   const prevSetEditorRef = useRef<string | null>(null);
   const prevHistoryRef = useRef(false);
+  const prevTemplateRef = useRef(false);
   const isPopStateRef = useRef(false);
 
   useEffect(() => {
@@ -178,6 +183,7 @@ export default function DashboardPage() {
       prevSelectorRef.current = exerciseSelectorOpen;
       prevSetEditorRef.current = setEditExerciseId;
       prevHistoryRef.current = historyCalendarOpen;
+      prevTemplateRef.current = templateCreateOpen;
       return;
     }
 
@@ -193,12 +199,16 @@ export default function DashboardPage() {
     if (historyCalendarOpen && !prevHistoryRef.current) {
       window.history.pushState({ view: "history" }, "");
     }
+    if (templateCreateOpen && !prevTemplateRef.current) {
+      window.history.pushState({ view: "templateCreate" }, "");
+    }
 
     prevDetailRef.current = detailOpen;
     prevSelectorRef.current = exerciseSelectorOpen;
     prevSetEditorRef.current = setEditExerciseId;
     prevHistoryRef.current = historyCalendarOpen;
-  }, [detailOpen, exerciseSelectorOpen, setEditExerciseId, historyCalendarOpen]);
+    prevTemplateRef.current = templateCreateOpen;
+  }, [detailOpen, exerciseSelectorOpen, setEditExerciseId, historyCalendarOpen, templateCreateOpen]);
 
   useEffect(() => {
     window.history.replaceState({ view: "root" }, "");
@@ -206,7 +216,9 @@ export default function DashboardPage() {
     const handlePopState = () => {
       isPopStateRef.current = true;
 
-      if (setEditExerciseId) {
+      if (templateCreateOpen) {
+        setTemplateCreateOpen(false);
+      } else if (setEditExerciseId) {
         setSetEditExerciseId(null);
       } else if (exerciseSelectorOpen) {
         if (exerciseSelectorBackRef.current) {
@@ -1461,15 +1473,53 @@ export default function DashboardPage() {
       <div className="px-4 py-4 space-y-4">
         <div>
           <div className="flex items-center justify-between mb-2">
-            <h2 className="text-sm font-bold" data-testid="text-section-title">
+            <h2 className="text-base font-bold" data-testid="text-section-title">
               운동 기록
             </h2>
-            {totalDuration > 0 && (
-              <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                <Clock className="h-3 w-3" />
-                {totalDuration}분
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              {totalDuration > 0 && (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Clock className="h-3 w-3" />
+                  {totalDuration}분
+                </span>
+              )}
+              <div className="relative">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() => setTemplateMenuOpen((v) => !v)}
+                  data-testid="button-template-menu"
+                >
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+                {templateMenuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-[40]" onClick={() => setTemplateMenuOpen(false)} />
+                    <div className="absolute right-0 top-8 z-[41] bg-background border rounded-lg shadow-lg py-1 w-40" data-testid="template-dropdown">
+                      <button
+                        className="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 transition-colors"
+                        onClick={() => {
+                          setTemplateMenuOpen(false);
+                          setTemplateCreateOpen(true);
+                        }}
+                        data-testid="menu-template-create"
+                      >
+                        템플릿으로 생성
+                      </button>
+                      <button
+                        className="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 transition-colors text-muted-foreground"
+                        onClick={() => setTemplateMenuOpen(false)}
+                        data-testid="menu-template-load"
+                        disabled
+                      >
+                        템플릿 불러오기
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
           </div>
           <div className="flex items-center gap-3 text-xs text-muted-foreground mb-3">
             <span className="flex items-center gap-1">
@@ -1514,7 +1564,7 @@ export default function DashboardPage() {
     <div className="flex-1 overflow-y-auto scrollbar-hide">
       <div className="px-4 py-4 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold" data-testid="text-body-section">
+          <h2 className="text-base font-bold" data-testid="text-body-section">
             신체정보
           </h2>
           <Button
@@ -1593,7 +1643,7 @@ export default function DashboardPage() {
     <div className="flex-1 overflow-y-auto scrollbar-hide">
       <div className="px-4 py-4 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold" data-testid="text-memo-section">
+          <h2 className="text-base font-bold" data-testid="text-memo-section">
             메모
           </h2>
           <Button
@@ -1802,6 +1852,28 @@ export default function DashboardPage() {
         existingDayExercises={existingDayExercises}
         onBackRef={exerciseSelectorBackRef}
       />
+      {templateCreateOpen && (
+        <TemplateCreate
+          userId={user.uid}
+          exercises={exercises}
+          currentSets={sortedExerciseEntries.map(([exId, exSets]) => ({
+            exercise_id: exId,
+            sets: exSets.sort((a, b) => a.set_number - b.set_number).map((s) => ({
+              exercise_id: s.exercise_id,
+              set_number: s.set_number,
+              weight: s.weight,
+              reps: s.reps,
+              rest_seconds: s.rest_seconds,
+              speed: s.speed,
+              duration_seconds: s.duration_seconds,
+              incline: s.incline,
+              rpe: s.rpe,
+            })),
+          }))}
+          onClose={() => setTemplateCreateOpen(false)}
+          onCreated={() => setTemplateCreateOpen(false)}
+        />
+      )}
       <WorkoutHistoryCalendar
         open={historyCalendarOpen}
         onClose={() => setHistoryCalendarOpen(false)}
