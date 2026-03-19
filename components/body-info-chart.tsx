@@ -127,7 +127,7 @@ function MetricChart({
             <img
               src={STATUS_IMAGES[status]}
               alt={status}
-              className="w-7 h-7 rounded-full object-cover border border-white shadow-sm"
+              className="rounded-full object-cover border border-white shadow-sm" style={{ width: 70, height: 70 }}
             />
           )}
           <span className="text-sm font-bold" style={{ color }}>
