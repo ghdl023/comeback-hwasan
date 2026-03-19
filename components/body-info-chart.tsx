@@ -92,23 +92,24 @@ function CustomDot({
   if (cx == null || cy == null || index == null) return null;
   const isLast = index === totalCount - 1;
   if (isLast && totalCount >= 2) {
-    const imgSize = 22;
+    const imgSize = 32;
     const clipId = `clip-${metricKey}-${index}`;
+    const offsetY = 22;
     return (
       <g>
         <circle cx={cx} cy={cy} r={3} fill={color} stroke="white" strokeWidth={1.5} />
         <clipPath id={clipId}>
-          <circle cx={cx} cy={cy - 18} r={imgSize / 2} />
+          <circle cx={cx} cy={cy - offsetY} r={imgSize / 2} />
         </clipPath>
         <image
           href={STATUS_IMAGES[status]}
           x={cx - imgSize / 2}
-          y={cy - 18 - imgSize / 2}
+          y={cy - offsetY - imgSize / 2}
           width={imgSize}
           height={imgSize}
           clipPath={`url(#${clipId})`}
         />
-        <circle cx={cx} cy={cy - 18} r={imgSize / 2} fill="none" stroke="white" strokeWidth={1.5} />
+        <circle cx={cx} cy={cy - offsetY} r={imgSize / 2} fill="none" stroke="white" strokeWidth={2} />
       </g>
     );
   }
