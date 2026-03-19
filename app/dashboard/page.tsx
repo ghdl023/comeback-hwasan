@@ -991,7 +991,7 @@ export default function DashboardPage() {
                 const sel = isMainPanel && isSelected(date);
                 const isSunday = date.getDay() === 0;
                 const isSaturday = date.getDay() === 6;
-                const isRestCell = info?.isRestDay && info.setCount > 0;
+                const isRestCell = info?.isRestDay;
                 return (
                   <button
                     key={`${wIdx}-${dIdx}`}
