@@ -1002,7 +1002,8 @@ export default function DashboardPage() {
                       borderBottom: '0.5px solid rgba(180,180,180,0.4)',
                       ...(isRestCell ? {
                         backgroundImage: "url(/images/rest.png)",
-                        backgroundSize: "cover",
+                        backgroundSize: "contain",
+                        backgroundRepeat: "no-repeat",
                         backgroundPosition: "center",
                       } : {}),
                     }}
