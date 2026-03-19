@@ -72,50 +72,6 @@ function CustomTooltip({ active, payload, label }: any) {
   );
 }
 
-function CustomDot({
-  cx,
-  cy,
-  index,
-  totalCount,
-  color,
-  status,
-  metricKey,
-}: {
-  cx?: number;
-  cy?: number;
-  index?: number;
-  totalCount: number;
-  color: string;
-  status: TrendStatus;
-  metricKey: string;
-}) {
-  if (cx == null || cy == null || index == null) return null;
-  const isLast = index === totalCount - 1;
-  if (isLast && totalCount >= 2) {
-    const imgSize = 64;
-    const clipId = `clip-${metricKey}-${index}`;
-    const offsetY = 40;
-    return (
-      <g>
-        <circle cx={cx} cy={cy} r={3} fill={color} stroke="white" strokeWidth={1.5} />
-        <clipPath id={clipId}>
-          <circle cx={cx} cy={cy - offsetY} r={imgSize / 2} />
-        </clipPath>
-        <image
-          href={STATUS_IMAGES[status]}
-          x={cx - imgSize / 2}
-          y={cy - offsetY - imgSize / 2}
-          width={imgSize}
-          height={imgSize}
-          clipPath={`url(#${clipId})`}
-        />
-        <circle cx={cx} cy={cy - offsetY} r={imgSize / 2} fill="none" stroke="white" strokeWidth={2} />
-      </g>
-    );
-  }
-  return <circle cx={cx} cy={cy} r={3} fill={color} stroke="white" strokeWidth={1.5} />;
-}
-
 function MetricChart({
   records,
   metricKey,
@@ -167,6 +123,13 @@ function MetricChart({
           <span className="text-xs font-bold">{label}</span>
         </div>
         <div className="flex items-center gap-1.5">
+          {chartData.length >= 2 && (
+            <img
+              src={STATUS_IMAGES[status]}
+              alt={status}
+              className="w-7 h-7 rounded-full object-cover border border-white shadow-sm"
+            />
+          )}
           <span className="text-sm font-bold" style={{ color }}>
             {latest.value}{unit}
           </span>
@@ -208,18 +171,7 @@ function MetricChart({
               dataKey="value"
               stroke={color}
               strokeWidth={2.5}
-              dot={(props: any) => (
-                <CustomDot
-                  key={props.index}
-                  cx={props.cx}
-                  cy={props.cy}
-                  index={props.index}
-                  totalCount={chartData.length}
-                  color={color}
-                  status={status}
-                  metricKey={metricKey}
-                />
-              )}
+              dot={{ r: 3, fill: color, stroke: "white", strokeWidth: 1.5 }}
               activeDot={{ r: 5, fill: color, stroke: "white", strokeWidth: 2 }}
               unit={unit}
             />
