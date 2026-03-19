@@ -80,6 +80,7 @@ export interface Workout {
   template_id: string | null;
   template_name: string | null;
   template_color: string | null;
+  is_rest_day: boolean;
   created_at: string;
 }
 

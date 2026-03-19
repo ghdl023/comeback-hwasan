@@ -79,6 +79,8 @@ import {
   CircleCheck,
   MoreVertical,
   X,
+  Moon,
+  Sun,
 } from "lucide-react";
 
 type DetailTab = "exercises" | "body" | "memo";
@@ -104,6 +106,7 @@ interface DayInfo {
   memoText: string | null;
   templateName: string | null;
   templateColor: string | null;
+  isRestDay: boolean;
 }
 
 let _dashCache: {
@@ -441,6 +444,7 @@ export default function DashboardPage() {
         template_id: null,
         template_name: null,
         template_color: null,
+        is_rest_day: false,
       });
       const setsToCreate: Omit<WorkoutSet, "id" | "created_at">[] = [];
       selectedExercises.forEach((ex) => {
@@ -720,10 +724,14 @@ export default function DashboardPage() {
         memoText: null,
         templateName: null,
         templateColor: null,
+        isRestDay: false,
       };
       if (w.template_id && w.template_name) {
         existing.templateName = w.template_name;
         existing.templateColor = w.template_color;
+      }
+      if (w.is_rest_day) {
+        existing.isRestDay = true;
       }
       if (!dayMgSets.has(key)) dayMgSets.set(key, new Map());
       if (!dayMgExercises.has(key)) dayMgExercises.set(key, new Map());
@@ -765,6 +773,7 @@ export default function DashboardPage() {
           memoText: null,
           templateName: null,
           templateColor: null,
+          isRestDay: false,
         });
       }
       return map.get(key)!;
@@ -982,11 +991,21 @@ export default function DashboardPage() {
                 const sel = isMainPanel && isSelected(date);
                 const isSunday = date.getDay() === 0;
                 const isSaturday = date.getDay() === 6;
+                const isRestCell = info?.isRestDay && info.setCount > 0;
                 return (
                   <button
                     key={`${wIdx}-${dIdx}`}
-                    className={`p-0.5 flex flex-col items-center transition-colors overflow-hidden ${sel ? "bg-primary/5" : ""} ${!isCurrentMonth ? "opacity-40" : ""}`}
-                    style={{ border: '0.5px solid rgba(200,200,200,0.25)', borderTop: '0.5px solid rgba(180,180,180,0.4)', borderBottom: '0.5px solid rgba(180,180,180,0.4)' }}
+                    className={`p-0.5 flex flex-col items-center transition-colors overflow-hidden relative ${sel ? "bg-primary/5" : ""} ${!isCurrentMonth ? "opacity-40" : ""}`}
+                    style={{
+                      border: '0.5px solid rgba(200,200,200,0.25)',
+                      borderTop: '0.5px solid rgba(180,180,180,0.4)',
+                      borderBottom: '0.5px solid rgba(180,180,180,0.4)',
+                      ...(isRestCell ? {
+                        backgroundImage: "url(/images/rest.png)",
+                        backgroundSize: "cover",
+                        backgroundPosition: "center",
+                      } : {}),
+                    }}
                     onClick={() => isMainPanel && handleDateClick(date)}
                     data-testid={isMainPanel ? `button-date-${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}` : undefined}
                   >
@@ -1141,6 +1160,42 @@ export default function DashboardPage() {
     return { id: w.template_id, name: w.template_name || "", color: w.template_color || "#3B82F6" };
   }, [dayWorkouts]);
 
+  const isRestDay = useMemo(() => {
+    return dayWorkouts.some((w) => w.is_rest_day);
+  }, [dayWorkouts]);
+
+  const handleToggleRestDay = async () => {
+    if (!user) return;
+    const newRestState = !isRestDay;
+    const msg = newRestState ? "이 날짜를 휴식일로 지정하시겠습니까?" : "휴식일 지정을 해제하시겠습니까?";
+    if (!window.confirm(msg)) return;
+    try {
+      if (dayWorkouts.length > 0) {
+        const w = dayWorkouts[0];
+        await updateWorkoutFields(w.id, { is_rest_day: newRestState });
+        setWorkouts((prev) =>
+          prev.map((wo) => wo.id === w.id ? { ...wo, is_rest_day: newRestState } : wo)
+        );
+      } else {
+        const workout = await addWorkout({
+          user_id: user.uid,
+          title: "휴식",
+          performed_at: selectedDateStr,
+          duration_minutes: null,
+          notes: null,
+          exercise_order: [],
+          template_id: null,
+          template_name: null,
+          template_color: null,
+          is_rest_day: true,
+        });
+        setWorkouts((prev) => [workout, ...prev]);
+      }
+    } catch (err) {
+      console.error("Toggle rest day error:", err);
+    }
+  };
+
   const handleLoadTemplate = async (template: WorkoutTemplate) => {
     if (!user) return;
     const confirmed = window.confirm(`'${template.name}' 템플릿으로 운동목록을 변경하시겠습니까?`);
@@ -1168,6 +1223,7 @@ export default function DashboardPage() {
         template_id: template.id,
         template_name: template.name,
         template_color: template.color,
+        is_rest_day: false,
       });
 
       const setsToCreate: Omit<WorkoutSet, "id" | "created_at">[] = [];
@@ -1570,6 +1626,21 @@ export default function DashboardPage() {
       </div>
 
       <div className="flex items-center gap-0.5 shrink-0">
+        {detailOpen && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className={`h-7 w-7 ${isRestDay ? "text-indigo-500" : ""}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleToggleRestDay();
+            }}
+            data-testid="button-toggle-rest"
+            title={isRestDay ? "휴식일 해제" : "휴식일 지정"}
+          >
+            {isRestDay ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+          </Button>
+        )}
         {!isTodaySelected && (
           <Button
             variant="ghost"
@@ -1742,6 +1813,7 @@ export default function DashboardPage() {
             size="sm"
             className="gap-1.5 mb-3 h-7 text-xs"
             onClick={() => setExerciseSelectorOpen(true)}
+            disabled={isRestDay}
             data-testid="button-add-more-workout"
           >
             <Plus className="h-3.5 w-3.5" /> 운동 추가

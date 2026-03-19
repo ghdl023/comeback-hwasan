@@ -338,6 +338,7 @@ function normalizeWorkout(w: Workout): Workout {
   if (!w.template_id) w.template_id = null;
   if (!w.template_name) w.template_name = null;
   if (!w.template_color) w.template_color = null;
+  if (w.is_rest_day === undefined || w.is_rest_day === null) w.is_rest_day = false;
   return w;
 }
 
@@ -386,7 +387,7 @@ export async function updateWorkoutExerciseOrder(
 
 export async function updateWorkoutFields(
   workoutId: string,
-  data: Partial<Pick<Workout, "title" | "template_id" | "template_name" | "template_color" | "exercise_order">>
+  data: Partial<Pick<Workout, "title" | "template_id" | "template_name" | "template_color" | "exercise_order" | "is_rest_day">>
 ): Promise<void> {
   const ref = doc(db, "workouts", workoutId);
   await updateDoc(ref, data);
