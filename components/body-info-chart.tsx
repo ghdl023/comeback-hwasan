@@ -92,9 +92,9 @@ function CustomDot({
   if (cx == null || cy == null || index == null) return null;
   const isLast = index === totalCount - 1;
   if (isLast && totalCount >= 2) {
-    const imgSize = 32;
+    const imgSize = 64;
     const clipId = `clip-${metricKey}-${index}`;
-    const offsetY = 22;
+    const offsetY = 40;
     return (
       <g>
         <circle cx={cx} cy={cy} r={3} fill={color} stroke="white" strokeWidth={1.5} />
