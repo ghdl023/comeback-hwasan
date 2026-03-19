@@ -18,11 +18,27 @@ import {
 
 type MetricKey = "weight" | "skeletal_muscle" | "body_fat";
 
+type TrendStatus = "good" | "soso" | "bad";
+
 const METRICS: { key: MetricKey; label: string; unit: string; color: string; }[] = [
   { key: "weight", label: "체중", unit: "kg", color: "#f97316" },
   { key: "skeletal_muscle", label: "골격근량", unit: "kg", color: "#3b82f6" },
   { key: "body_fat", label: "체지방", unit: "%", color: "#ef4444" },
 ];
+
+function getLastPointStatus(metricKey: MetricKey, trend: "up" | "down" | "flat"): TrendStatus {
+  if (trend === "flat") return "soso";
+  if (metricKey === "skeletal_muscle") {
+    return trend === "up" ? "good" : "bad";
+  }
+  return trend === "down" ? "good" : "bad";
+}
+
+const STATUS_IMAGES: Record<TrendStatus, string> = {
+  good: "/images/good.png",
+  soso: "/images/soso.png",
+  bad: "/images/bad.png",
+};
 
 interface BodyInfoChartProps {
   userId: string;
@@ -54,6 +70,49 @@ function CustomTooltip({ active, payload, label }: any) {
       </p>
     </div>
   );
+}
+
+function CustomDot({
+  cx,
+  cy,
+  index,
+  totalCount,
+  color,
+  status,
+  metricKey,
+}: {
+  cx?: number;
+  cy?: number;
+  index?: number;
+  totalCount: number;
+  color: string;
+  status: TrendStatus;
+  metricKey: string;
+}) {
+  if (cx == null || cy == null || index == null) return null;
+  const isLast = index === totalCount - 1;
+  if (isLast && totalCount >= 2) {
+    const imgSize = 22;
+    const clipId = `clip-${metricKey}-${index}`;
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r={3} fill={color} stroke="white" strokeWidth={1.5} />
+        <clipPath id={clipId}>
+          <circle cx={cx} cy={cy - 18} r={imgSize / 2} />
+        </clipPath>
+        <image
+          href={STATUS_IMAGES[status]}
+          x={cx - imgSize / 2}
+          y={cy - 18 - imgSize / 2}
+          width={imgSize}
+          height={imgSize}
+          clipPath={`url(#${clipId})`}
+        />
+        <circle cx={cx} cy={cy - 18} r={imgSize / 2} fill="none" stroke="white" strokeWidth={1.5} />
+      </g>
+    );
+  }
+  return <circle cx={cx} cy={cy} r={3} fill={color} stroke="white" strokeWidth={1.5} />;
 }
 
 function MetricChart({
@@ -96,6 +155,7 @@ function MetricChart({
 
   const latest = chartData[chartData.length - 1];
   const trend = getTrend(chartData);
+  const status = getLastPointStatus(metricKey, trend);
   const avg = values.reduce((a, b) => a + b, 0) / values.length;
 
   return (
@@ -147,7 +207,18 @@ function MetricChart({
               dataKey="value"
               stroke={color}
               strokeWidth={2.5}
-              dot={{ r: 3, fill: color, stroke: "white", strokeWidth: 1.5 }}
+              dot={(props: any) => (
+                <CustomDot
+                  key={props.index}
+                  cx={props.cx}
+                  cy={props.cy}
+                  index={props.index}
+                  totalCount={chartData.length}
+                  color={color}
+                  status={status}
+                  metricKey={metricKey}
+                />
+              )}
               activeDot={{ r: 5, fill: color, stroke: "white", strokeWidth: 2 }}
               unit={unit}
             />
