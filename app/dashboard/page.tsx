@@ -1842,16 +1842,6 @@ export default function DashboardPage() {
                 : "0kg"}
             </span>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 mb-3 h-7 text-xs"
-            onClick={() => setExerciseSelectorOpen(true)}
-            disabled={isRestDay}
-            data-testid="button-add-more-workout"
-          >
-            <Plus className="h-3.5 w-3.5" /> 운동 추가
-          </Button>
         </div>
         {totalSets > 0 && (
           <SortableExerciseList
@@ -1865,6 +1855,15 @@ export default function DashboardPage() {
           />
         )}
       </div>
+      {!isRestDay && (
+        <button
+          className="fixed bottom-20 right-5 z-50 w-14 h-14 rounded-full bg-blue-500 hover:bg-blue-600 active:bg-blue-700 text-white shadow-lg flex items-center justify-center transition-colors"
+          onClick={() => setExerciseSelectorOpen(true)}
+          data-testid="button-add-more-workout"
+        >
+          <Plus className="h-7 w-7" />
+        </button>
+      )}
     </div>
   );
 
