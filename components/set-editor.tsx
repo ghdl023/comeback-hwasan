@@ -967,41 +967,12 @@ export function SetEditor({
                 <span className="text-sm font-medium">{exercise?.name || "운동"}</span>
               </div>
             </div>
-            <div className="flex-1 overflow-y-auto scrollbar-hide">
+            <div className="flex-1 overflow-y-auto scrollbar-hide relative">
               <div className="px-4 py-4 space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-bold" data-testid="text-exercise-memo-section">
                     메모 목록
                   </h2>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 px-4 text-xs gap-1.5"
-                    onClick={async () => {
-                      setExerciseMemoSaving(true);
-                      try {
-                        const now = new Date().toISOString();
-                        const created = await addExerciseMemo({
-                          user_id: userId,
-                          exercise_id: exerciseId,
-                          content: "",
-                          created_at: now,
-                          updated_at: now,
-                        });
-                        setExerciseMemos((prev) => [created, ...prev]);
-                        setExerciseMemoEditing(created);
-                        setExerciseMemoAdding(true);
-                        setExerciseMemoContent("");
-                      } catch (err) {
-                        console.error("Exercise memo create on open error:", err);
-                      } finally {
-                        setExerciseMemoSaving(false);
-                      }
-                    }}
-                    data-testid="button-add-exercise-memo"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> 추가
-                  </Button>
                 </div>
                 {exerciseMemosLoading ? (
                   <div className="flex items-center justify-center py-8">
@@ -1053,6 +1024,33 @@ export function SetEditor({
                   </div>
                 )}
               </div>
+              <button
+                className="fixed bottom-20 right-5 z-50 w-14 h-14 rounded-full bg-blue-500 hover:bg-blue-600 active:bg-blue-700 text-white shadow-lg flex items-center justify-center transition-colors"
+                onClick={async () => {
+                  setExerciseMemoSaving(true);
+                  try {
+                    const now = new Date().toISOString();
+                    const created = await addExerciseMemo({
+                      user_id: userId,
+                      exercise_id: exerciseId,
+                      content: "",
+                      created_at: now,
+                      updated_at: now,
+                    });
+                    setExerciseMemos((prev) => [created, ...prev]);
+                    setExerciseMemoEditing(created);
+                    setExerciseMemoAdding(true);
+                    setExerciseMemoContent("");
+                  } catch (err) {
+                    console.error("Exercise memo create on open error:", err);
+                  } finally {
+                    setExerciseMemoSaving(false);
+                  }
+                }}
+                data-testid="button-add-exercise-memo"
+              >
+                <Plus className="h-7 w-7" />
+              </button>
             </div>
           </div>
         )

@@ -254,15 +254,6 @@ export default function ExercisesPage() {
         <p className="text-muted-foreground text-xs md:text-sm" data-testid="text-exercises-title">
           총 {exercises.length}개 운동 (필터: {filtered.length}개)
         </p>
-        <Button
-          size="sm"
-          className="h-9 gap-1.5"
-          onClick={() => setShowForm(!showForm)}
-          data-testid="button-add-exercise"
-        >
-          <Plus className="h-4 w-4" />
-          <span className="hidden sm:inline">추가</span>
-        </Button>
       </div>
 
       {error && (
@@ -543,6 +534,13 @@ export default function ExercisesPage() {
         </div>
       )}
     </div>
+      <button
+        className="fixed bottom-20 right-5 z-50 w-14 h-14 rounded-full bg-blue-500 hover:bg-blue-600 active:bg-blue-700 text-white shadow-lg flex items-center justify-center transition-colors"
+        onClick={() => setShowForm(!showForm)}
+        data-testid="button-add-exercise"
+      >
+        <Plus className="h-7 w-7" />
+      </button>
     </AppShell>
   );
 }

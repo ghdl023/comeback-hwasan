@@ -243,15 +243,6 @@ export default function NotesPage() {
           >
             <Search className="h-4.5 w-4.5" />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            onClick={handleOpenCreate}
-            data-testid="button-note-add"
-          >
-            <Plus className="h-5 w-5" />
-          </Button>
         </div>
       }
     >
@@ -321,6 +312,13 @@ export default function NotesPage() {
           )}
         </div>
       </div>
+      <button
+        className="fixed bottom-20 right-5 z-50 w-14 h-14 rounded-full bg-blue-500 hover:bg-blue-600 active:bg-blue-700 text-white shadow-lg flex items-center justify-center transition-colors"
+        onClick={handleOpenCreate}
+        data-testid="button-note-add"
+      >
+        <Plus className="h-7 w-7" />
+      </button>
     </AppShell>
   );
 }
