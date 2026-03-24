@@ -434,18 +434,26 @@ export default function DashboardPage() {
   const handleExercisesSelected = async (selectedExercises: Exercise[]) => {
     if (!user || selectedExercises.length === 0) return;
     try {
-      const workout = await addWorkout({
-        user_id: user.uid,
-        title: selectedExercises.map((e) => e.name).join(", "),
-        performed_at: selectedDateStr,
-        duration_minutes: null,
-        notes: null,
-        exercise_order: [],
-        template_id: null,
-        template_name: null,
-        template_color: null,
-        is_rest_day: false,
-      });
+      const existingWorkout = dayWorkouts[0];
+      let workout: Workout;
+
+      if (existingWorkout) {
+        workout = existingWorkout;
+      } else {
+        workout = await addWorkout({
+          user_id: user.uid,
+          title: selectedExercises.map((e) => e.name).join(", "),
+          performed_at: selectedDateStr,
+          duration_minutes: null,
+          notes: null,
+          exercise_order: [],
+          template_id: null,
+          template_name: null,
+          template_color: null,
+          is_rest_day: false,
+        });
+      }
+
       const setsToCreate: Omit<WorkoutSet, "id" | "created_at">[] = [];
       selectedExercises.forEach((ex) => {
         const fields = ex.set_fields || DEFAULT_SET_FIELDS;
@@ -483,7 +491,32 @@ export default function DashboardPage() {
         }
       });
       const createdSets = await addWorkoutSets(setsToCreate);
-      setWorkouts((prev) => [workout, ...prev]);
+
+      const newExerciseIds = selectedExercises.map((e) => e.id);
+      let currentOrder = workout.exercise_order || [];
+      if (currentOrder.length === 0 && existingWorkout) {
+        const existingSets = sets.filter((s) => s.workout_id === workout.id);
+        const seen = new Set<string>();
+        existingSets
+          .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+          .forEach((s) => {
+            if (!seen.has(s.exercise_id)) {
+              seen.add(s.exercise_id);
+              currentOrder.push(s.exercise_id);
+            }
+          });
+      }
+      const updatedOrder = [...currentOrder, ...newExerciseIds.filter((id) => !currentOrder.includes(id))];
+      await updateWorkoutExerciseOrder(workout.id, updatedOrder);
+
+      if (existingWorkout) {
+        setWorkouts((prev) =>
+          prev.map((w) => w.id === workout.id ? { ...w, exercise_order: updatedOrder } : w)
+        );
+      } else {
+        setWorkouts((prev) => [{ ...workout, exercise_order: updatedOrder }, ...prev]);
+      }
+
       setExercises((prev) => {
         const existingIds = new Set(prev.map((e) => e.id));
         const newExercises = selectedExercises.filter((e) => !existingIds.has(e.id));
