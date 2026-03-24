@@ -68,6 +68,28 @@ export async function updateUserActive(uid: string, is_active: boolean): Promise
   await updateDoc(ref, { is_active });
 }
 
+export async function createUser(data: {
+  email: string;
+  password_hash: string;
+  role: string;
+  is_active: boolean;
+}): Promise<AppUser> {
+  const now = new Date().toISOString();
+  const userData = {
+    email: data.email,
+    display_name: null,
+    photo_url: null,
+    role: data.role,
+    is_active: data.is_active,
+    password_hash: data.password_hash,
+    must_change_password: true,
+    created_at: now,
+    last_login_at: "",
+  };
+  const docRef = await addDoc(collection(db, "users"), userData);
+  return normalizeAppUser({ ...userData, uid: docRef.id } as AppUser);
+}
+
 export async function updateUserPassword(uid: string, passwordHash: string): Promise<void> {
   const ref = doc(db, "users", uid);
   await updateDoc(ref, { password_hash: passwordHash, must_change_password: false });

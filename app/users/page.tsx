@@ -1,13 +1,16 @@
 "use client";
 
 import { useAuth } from "@/components/auth-provider";
-import { getAllUsers, updateUserActive } from "@/lib/firebase/firestore";
+import { getAllUsers, updateUserActive, createUser } from "@/lib/firebase/firestore";
+import { hashPassword } from "@/lib/password";
+import { DEFAULT_PASSWORD } from "@/lib/types";
 import type { AppUser } from "@/lib/types";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { Card } from "@/components/ui/card";
-import { Loader2, Users, ArrowLeft } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Loader2, Users, ArrowLeft, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function UsersPage() {
@@ -26,6 +29,13 @@ export default function UsersPage() {
   const [users, setUsers] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [togglingUid, setTogglingUid] = useState<string | null>(null);
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [addEmail, setAddEmail] = useState("");
+  const [addPassword, setAddPassword] = useState(DEFAULT_PASSWORD);
+  const [addActive, setAddActive] = useState(true);
+  const [addSaving, setAddSaving] = useState(false);
+  const [addError, setAddError] = useState("");
 
   useEffect(() => {
     if (!user || !isSuperAdmin) return;
@@ -58,6 +68,58 @@ export default function UsersPage() {
     }
   }, [user]);
 
+  const handleAddUser = async () => {
+    const email = addEmail.trim();
+    if (!email) {
+      setAddError("이메일을 입력해주세요.");
+      return;
+    }
+    if (!addPassword.trim()) {
+      setAddError("비밀번호를 입력해주세요.");
+      return;
+    }
+    const exists = users.some((u) => u.email.toLowerCase() === email.toLowerCase());
+    if (exists) {
+      setAddError("이미 등록된 이메일입니다.");
+      return;
+    }
+    setAddError("");
+    setAddSaving(true);
+    try {
+      const hash = await hashPassword(addPassword);
+      const newUser = await createUser({
+        email,
+        password_hash: hash,
+        role: "user",
+        is_active: addActive,
+      });
+      setUsers((prev) => [newUser, ...prev]);
+      setAddOpen(false);
+      setAddEmail("");
+      setAddPassword(DEFAULT_PASSWORD);
+      setAddActive(true);
+    } catch (err) {
+      console.error("Create user error:", err);
+      setAddError("사용자 등록에 실패했습니다.");
+    } finally {
+      setAddSaving(false);
+    }
+  };
+
+  const formatLastLogin = (dateStr: string | null | undefined) => {
+    if (!dateStr) return "접속 기록 없음";
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return "접속 기록 없음";
+    return d.toLocaleDateString("ko-KR", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }) + " " + d.toLocaleTimeString("ko-KR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
   if (!isSuperAdmin) return null;
 
   return (
@@ -76,6 +138,17 @@ export default function UsersPage() {
           <Users className="h-5 w-5 text-primary" />
           <span className="font-bold text-base">사용자 관리</span>
         </div>
+      }
+      headerRight={
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-8 px-3 text-xs gap-1.5"
+          onClick={() => setAddOpen(true)}
+          data-testid="button-open-add-user"
+        >
+          <Plus className="h-3.5 w-3.5" /> 추가
+        </Button>
       }
     >
       <div className="flex flex-col flex-1 overflow-auto p-4 space-y-3" data-testid="users-list">
@@ -109,6 +182,9 @@ export default function UsersPage() {
                         가입: {new Date(u.created_at).toLocaleDateString("ko-KR")}
                       </span>
                     </div>
+                    <p className="text-[11px] text-muted-foreground mt-1" data-testid={`text-last-login-${u.uid}`}>
+                      마지막 접속: {formatLastLogin(u.last_login_at)}
+                    </p>
                   </div>
                   <button
                     onClick={() => handleToggleActive(u.uid, isActive)}
@@ -137,6 +213,109 @@ export default function UsersPage() {
           })
         )}
       </div>
+
+      {addOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" data-testid="modal-add-user">
+          <div className="bg-background rounded-lg w-full max-w-sm shadow-xl">
+            <div className="flex items-center justify-between px-4 py-3 border-b">
+              <h2 className="text-sm font-bold">사용자 등록</h2>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={() => {
+                  setAddOpen(false);
+                  setAddEmail("");
+                  setAddPassword(DEFAULT_PASSWORD);
+                  setAddActive(true);
+                  setAddError("");
+                }}
+                data-testid="button-close-add-user"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="px-4 py-4 space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium">이메일</label>
+                <Input
+                  type="email"
+                  placeholder="이메일 입력"
+                  value={addEmail}
+                  onChange={(e) => setAddEmail(e.target.value)}
+                  className="h-9 text-sm"
+                  data-testid="input-add-user-email"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium">비밀번호</label>
+                <Input
+                  type="text"
+                  placeholder="비밀번호 입력"
+                  value={addPassword}
+                  onChange={(e) => setAddPassword(e.target.value)}
+                  className="h-9 text-sm"
+                  data-testid="input-add-user-password"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium">권한</label>
+                <Input
+                  value="일반사용자"
+                  disabled
+                  className="h-9 text-sm bg-muted"
+                  data-testid="input-add-user-role"
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-medium">활성화 여부</label>
+                <button
+                  onClick={() => setAddActive(!addActive)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out cursor-pointer ${
+                    addActive ? "bg-primary" : "bg-gray-300 dark:bg-zinc-600"
+                  }`}
+                  data-testid="toggle-add-user-active"
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow transform ring-0 transition duration-200 ease-in-out ${
+                      addActive ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+              </div>
+              {addError && (
+                <p className="text-xs text-red-500" data-testid="text-add-user-error">{addError}</p>
+              )}
+            </div>
+            <div className="flex items-center justify-end gap-2 px-4 py-3 border-t">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 px-4 text-xs"
+                onClick={() => {
+                  setAddOpen(false);
+                  setAddEmail("");
+                  setAddPassword(DEFAULT_PASSWORD);
+                  setAddActive(true);
+                  setAddError("");
+                }}
+                data-testid="button-cancel-add-user"
+              >
+                취소
+              </Button>
+              <Button
+                size="sm"
+                className="h-8 px-4 text-xs"
+                disabled={addSaving}
+                onClick={handleAddUser}
+                data-testid="button-submit-add-user"
+              >
+                {addSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : "등록"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

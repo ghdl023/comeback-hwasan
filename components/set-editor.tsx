@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import type { WorkoutSet, Exercise, MuscleGroup, SetFieldType } from "@/lib/types";
-import { MUSCLE_GROUP_LABELS, DEFAULT_SET_FIELDS, SET_FIELD_LABELS, SET_FIELD_STEPS } from "@/lib/types";
+import { MUSCLE_GROUP_LABELS, DEFAULT_SET_FIELDS, SYSTEM_SET_FIELDS, SET_FIELD_LABELS, SET_FIELD_STEPS } from "@/lib/types";
 import {
   updateWorkoutSet,
   deleteWorkoutSet,
@@ -425,7 +425,11 @@ export function SetEditor({
     });
   };
 
-  const activeSetFields = exercise?.set_fields ?? DEFAULT_SET_FIELDS;
+  const activeSetFields = useMemo(() => {
+    if (exercise?.set_fields && exercise.set_fields.length > 0) return exercise.set_fields;
+    if (exercise?.category === "system") return SYSTEM_SET_FIELDS;
+    return DEFAULT_SET_FIELDS;
+  }, [exercise]);
 
   const handleAddSet = async () => {
     const newSetNumber = localSets.length + 1;
@@ -590,11 +594,9 @@ export function SetEditor({
                         if (field === "rest_seconds" || field === "duration_seconds") return <span key={field} className="text-muted-foreground"><span className="font-medium text-foreground">{formatRestLabel(val)}</span></span>;
                         if (field === "speed") return <span key={field} className="text-muted-foreground"><span className="font-medium text-foreground">{val ?? "-"}</span>km/h</span>;
                         if (field === "incline") return <span key={field} className="text-muted-foreground"><span className="font-medium text-foreground">{val ?? "-"}</span>%</span>;
+                        if (field === "rpe") return s.rpe != null ? <span key={field} className="text-muted-foreground"><span className="font-medium text-orange-600">RPE {s.rpe}</span></span> : null;
                         return null;
                       })}
-                      {s.rpe != null && (
-                        <span className="text-muted-foreground"><span className="font-medium text-orange-600">RPE {s.rpe}</span></span>
-                      )}
                     </div>
 
                     <Button
@@ -628,6 +630,21 @@ export function SetEditor({
                     <div className="px-3 pb-3 pt-2 border-t bg-muted/20 space-y-3.5">
                       {activeSetFields.map((field) => {
                         const isTimeField = field === "rest_seconds" || field === "duration_seconds";
+                        if (field === "rpe") {
+                          return (
+                            <RpeFieldRow
+                              key={field}
+                              value={s.rpe}
+                              onChange={(v) => {
+                                const updated = [...localSets];
+                                updated[idx] = { ...updated[idx], rpe: v };
+                                setLocalSets(updated);
+                                syncToParent(updated);
+                                debouncedSave(updated[idx]);
+                              }}
+                            />
+                          );
+                        }
                         if (isTimeField) {
                           return (
                             <RestFieldRow
@@ -651,16 +668,6 @@ export function SetEditor({
                           />
                         );
                       })}
-                      <RpeFieldRow
-                        value={s.rpe}
-                        onChange={(v) => {
-                          const updated = [...localSets];
-                          updated[idx] = { ...updated[idx], rpe: v };
-                          setLocalSets(updated);
-                          syncToParent(updated);
-                          debouncedSave(updated[idx]);
-                        }}
-                      />
                     </div>
                   </div>
                 </div>

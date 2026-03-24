@@ -36,7 +36,7 @@ export interface AppUser {
 
 export const DEFAULT_PASSWORD = "danbee12#";
 
-export type SetFieldType = "weight" | "reps" | "rest_seconds" | "speed" | "duration_seconds" | "incline";
+export type SetFieldType = "weight" | "reps" | "rest_seconds" | "speed" | "duration_seconds" | "incline" | "rpe";
 
 export const SET_FIELD_LABELS: Record<SetFieldType, string> = {
   weight: "무게 (kg)",
@@ -45,6 +45,7 @@ export const SET_FIELD_LABELS: Record<SetFieldType, string> = {
   speed: "속도 (km/h)",
   duration_seconds: "시간",
   incline: "경사 (%)",
+  rpe: "RPE",
 };
 
 export const SET_FIELD_STEPS: Record<SetFieldType, number> = {
@@ -54,9 +55,11 @@ export const SET_FIELD_STEPS: Record<SetFieldType, number> = {
   speed: 0.5,
   duration_seconds: 30,
   incline: 1,
+  rpe: 0.5,
 };
 
 export const DEFAULT_SET_FIELDS: SetFieldType[] = ["weight", "reps", "rest_seconds"];
+export const SYSTEM_SET_FIELDS: SetFieldType[] = ["weight", "reps", "rest_seconds", "rpe"];
 
 export interface Exercise {
   id: string;

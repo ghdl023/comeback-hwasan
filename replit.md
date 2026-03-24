@@ -56,7 +56,7 @@ middleware.ts           - Next.js middleware (passthrough — auth is client-sid
   - `user_id: "system"` for system-wide exercises visible to all users
   - `user_id: <uid>` for user-created custom exercises
   - All exercise queries fetch both system + user exercises via `where("user_id", "in", [userId, "system"])`
-  - `set_fields` array defines per-exercise set configuration fields: `weight`, `reps`, `rest_seconds`, `speed`, `duration_seconds`, `incline` (defaults to `["weight", "reps", "rest_seconds"]`)
+  - `set_fields` array defines per-exercise set configuration fields: `weight`, `reps`, `rest_seconds`, `speed`, `duration_seconds`, `incline`, `rpe` (defaults to `["weight", "reps", "rest_seconds"]`; system exercises default to `["weight", "reps", "rest_seconds", "rpe"]`)
 - `workouts` - Workout sessions (user_id, title, performed_at, duration_minutes, notes, exercise_order, template_id, template_name, template_color, is_rest_day, created_at)
   - Template linking: `template_id`/`template_name`/`template_color` track which template a workout is based on (nullable)
   - Rest day: `is_rest_day` (boolean) marks the day as a rest day; workout data is preserved but "운동 추가" is disabled; calendar cell shows rest.png background when rest day has workout data
@@ -105,7 +105,7 @@ middleware.ts           - Next.js middleware (passthrough — auth is client-sid
 - Safe area insets handled for iOS notch devices
 - Rest timer: global context (`RestTimerProvider` in `rest-timer-context.tsx`) persists timer across views; `FloatingTimer` shows circular progress button when away from set editor; clicking navigates back to the exercise
 - Floating quote (청명): `FloatingQuote` component in `client-providers.tsx` shows `public/images/청명.png` as floating button on all screens; clicking shows random quote from `public/data/quotes.json` in animated modal; auto-dismisses after 5s or on close
-- User management: super admin can view all users and toggle active/inactive status via `/users` page; inactive users blocked at login and auto-login
+- User management: super admin can view all users and toggle active/inactive status via `/users` page; shows last login date per user; user registration popup (email, password, role fixed to 일반사용자, active toggle); inactive users blocked at login and auto-login
 - Calendar swipe: 3-panel carousel (prev/current/next month) with smooth touch swipe; adjacent months pre-fetched for seamless transitions with race condition protection
 - Calendar cells: show muscle group tags (color-coded), 신체 indicator, memo preview text for each day with data; display order and font size configurable via settings modal
 - Calendar settings modal (⚙ button): font size slider (6-10px), display order drag-and-drop (운동/신체/메모), workout duration toggle; persisted per user in Firestore `user_settings` collection; changes apply immediately, debounced save (500ms)

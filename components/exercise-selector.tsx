@@ -574,7 +574,7 @@ function MuscleGroupsView({
   );
 }
 
-const ALL_SET_FIELDS: SetFieldType[] = ["weight", "reps", "rest_seconds", "speed", "duration_seconds", "incline"];
+const ALL_SET_FIELDS: SetFieldType[] = ["weight", "reps", "rest_seconds", "speed", "duration_seconds", "incline", "rpe"];
 
 function AddCustomExerciseView({
   userId,
