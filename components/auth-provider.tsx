@@ -10,7 +10,7 @@ import {
   signOut as firebaseSignOut,
   type User,
 } from "firebase/auth";
-import { upsertUserOnLogin, getUser, getUserByEmail } from "@/lib/firebase/firestore";
+import { upsertUserOnLogin, getUser, getUserByEmail, updateLastLoginAt } from "@/lib/firebase/firestore";
 import type { AppUser } from "@/lib/types";
 import { verifyPassword } from "@/lib/password";
 
@@ -113,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           } as unknown as User;
           setUser(mockUser);
           setAppUser(u);
+          updateLastLoginAt(u.uid).catch(() => {});
         } else {
           clearAuth();
         }
@@ -188,6 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!foundUser.must_change_password) {
       saveAuth(foundUser.uid, autoLogin);
     }
+    updateLastLoginAt(foundUser.uid).catch(() => {});
     return foundUser;
   }, []);
 

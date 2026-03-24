@@ -125,6 +125,11 @@ export async function upsertUserOnLogin(userData: {
   return { ...newUser } as AppUser;
 }
 
+export async function updateLastLoginAt(uid: string): Promise<void> {
+  const ref = doc(db, "users", uid);
+  await updateDoc(ref, { last_login_at: new Date().toISOString() });
+}
+
 export async function updateUserRole(uid: string, role: "user" | "super_admin"): Promise<void> {
   const ref = doc(db, "users", uid);
   await updateDoc(ref, { role });

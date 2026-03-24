@@ -196,8 +196,11 @@ export default function ExercisesPage() {
     const matchCategory =
       filterCategory === "all" || 
       (filterCategory === "system" ? (!ex.category || ex.category === "system") : ex.category === filterCategory);
-    const matchMuscle =
-      filterMuscle === "all" || ex.muscle_group === filterMuscle;
+    let matchMuscle = filterMuscle === "all" || ex.muscle_group === filterMuscle;
+    if (!matchMuscle && filterMuscle !== "all" && ex.parent_id) {
+      const parent = exercises.find((p) => p.id === ex.parent_id);
+      if (parent && parent.muscle_group === filterMuscle) matchMuscle = true;
+    }
     return matchSearch && matchCategory && matchMuscle;
   });
 
