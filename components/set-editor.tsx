@@ -426,7 +426,12 @@ export function SetEditor({
   };
 
   const activeSetFields = useMemo(() => {
-    if (exercise?.set_fields && exercise.set_fields.length > 0) return exercise.set_fields;
+    if (exercise?.set_fields && exercise.set_fields.length > 0) {
+      if (exercise.category === "system" && !exercise.set_fields.includes("rpe")) {
+        return [...exercise.set_fields, "rpe"] as typeof exercise.set_fields;
+      }
+      return exercise.set_fields;
+    }
     if (exercise?.category === "system") return SYSTEM_SET_FIELDS;
     return DEFAULT_SET_FIELDS;
   }, [exercise]);

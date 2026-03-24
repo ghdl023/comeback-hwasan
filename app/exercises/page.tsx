@@ -37,7 +37,7 @@ import {
   Settings2,
 } from "lucide-react";
 
-const ALL_SET_FIELDS: SetFieldType[] = ["weight", "reps", "rest_seconds", "speed", "duration_seconds", "incline"];
+const ALL_SET_FIELDS: SetFieldType[] = ["weight", "reps", "rest_seconds", "speed", "duration_seconds", "incline", "rpe"];
 
 export default function ExercisesPage() {
   const { user, appUser } = useAuth();
