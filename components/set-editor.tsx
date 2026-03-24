@@ -144,19 +144,19 @@ export function SetEditor({
   }, [userId, exerciseId]);
 
   const handleAddExerciseMemo = async () => {
+    if (!exerciseMemoEditing) return;
     const trimmed = exerciseMemoContent.trim();
-    if (!trimmed) return;
     setExerciseMemoSaving(true);
     try {
-      const now = new Date().toISOString();
-      const created = await addExerciseMemo({
-        user_id: userId,
-        exercise_id: exerciseId,
-        content: trimmed,
-        created_at: now,
-        updated_at: now,
-      });
-      setExerciseMemos((prev) => [created, ...prev]);
+      await updateExerciseMemo(exerciseMemoEditing.id, { content: trimmed });
+      setExerciseMemos((prev) =>
+        prev.map((m) =>
+          m.id === exerciseMemoEditing.id
+            ? { ...m, content: trimmed, updated_at: new Date().toISOString() }
+            : m
+        )
+      );
+      setExerciseMemoEditing(null);
       setExerciseMemoContent("");
       setExerciseMemoAdding(false);
     } catch (err) {
@@ -965,9 +965,26 @@ export function SetEditor({
                     size="sm"
                     variant="outline"
                     className="h-8 px-4 text-xs gap-1.5"
-                    onClick={() => {
-                      setExerciseMemoAdding(true);
-                      setExerciseMemoContent("");
+                    onClick={async () => {
+                      setExerciseMemoSaving(true);
+                      try {
+                        const now = new Date().toISOString();
+                        const created = await addExerciseMemo({
+                          user_id: userId,
+                          exercise_id: exerciseId,
+                          content: "",
+                          created_at: now,
+                          updated_at: now,
+                        });
+                        setExerciseMemos((prev) => [created, ...prev]);
+                        setExerciseMemoEditing(created);
+                        setExerciseMemoAdding(true);
+                        setExerciseMemoContent("");
+                      } catch (err) {
+                        console.error("Exercise memo create on open error:", err);
+                      } finally {
+                        setExerciseMemoSaving(false);
+                      }
                     }}
                     data-testid="button-add-exercise-memo"
                   >

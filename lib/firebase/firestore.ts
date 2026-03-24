@@ -601,11 +601,12 @@ export async function getExerciseMemos(
   const q = query(
     collection(db, "exercise_memos"),
     where("user_id", "==", userId),
-    where("exercise_id", "==", exerciseId),
-    orderBy("created_at", "desc")
+    where("exercise_id", "==", exerciseId)
   );
   const snap = await getDocs(q);
-  return snap.docs.map((d) => serializeDoc<ExerciseMemo>(d.id, d.data()));
+  const memos = snap.docs.map((d) => serializeDoc<ExerciseMemo>(d.id, d.data()));
+  memos.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+  return memos;
 }
 
 export async function addExerciseMemo(

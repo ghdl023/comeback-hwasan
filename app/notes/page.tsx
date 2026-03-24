@@ -48,18 +48,22 @@ export default function NotesPage() {
   }, [user]);
 
   const handleCreate = async () => {
-    if (!user || !content.trim()) return;
+    if (!editingNote) return;
     setSaving(true);
     try {
       const now = new Date().toISOString();
-      const newNote = await addNote({
-        user_id: user.uid,
+      await updateNote(editingNote.id, {
         title: title.trim() || "제목 없음",
         content: content.trim(),
-        created_at: now,
         updated_at: now,
       });
-      setNotes((prev) => [newNote, ...prev]);
+      setNotes((prev) =>
+        prev.map((n) =>
+          n.id === editingNote.id
+            ? { ...n, title: title.trim() || "제목 없음", content: content.trim(), updated_at: now }
+            : n
+        )
+      );
       handleClose();
     } catch (err) {
       console.error("Note create error:", err);
@@ -114,11 +118,28 @@ export default function NotesPage() {
     setViewMode("edit");
   };
 
-  const handleOpenCreate = () => {
-    setEditingNote(null);
-    setTitle("");
-    setContent("");
-    setViewMode("create");
+  const handleOpenCreate = async () => {
+    if (!user) return;
+    setSaving(true);
+    try {
+      const now = new Date().toISOString();
+      const newNote = await addNote({
+        user_id: user.uid,
+        title: "제목 없음",
+        content: "",
+        created_at: now,
+        updated_at: now,
+      });
+      setNotes((prev) => [newNote, ...prev]);
+      setEditingNote(newNote);
+      setTitle("");
+      setContent("");
+      setViewMode("create");
+    } catch (err) {
+      console.error("Note create on open error:", err);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleClose = () => {

@@ -37,7 +37,7 @@ import type {
   BodyRecord,
   CalendarSettings,
 } from "@/lib/types";
-import { MUSCLE_GROUP_LABELS, DEFAULT_SET_FIELDS } from "@/lib/types";
+import { MUSCLE_GROUP_LABELS, DEFAULT_SET_FIELDS, EXERCISE_CATEGORY_LABELS } from "@/lib/types";
 import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -743,10 +743,10 @@ export default function DashboardPage() {
       existing.setCount += wSets.length;
       wSets.forEach((s) => {
         const ex = exerciseMap.get(s.exercise_id);
-        if (ex?.muscle_group) {
-          const label =
-            MUSCLE_GROUP_LABELS[ex.muscle_group as MuscleGroup] ||
-            ex.muscle_group;
+        if (ex) {
+          const label = ex.muscle_group
+            ? (MUSCLE_GROUP_LABELS[ex.muscle_group as MuscleGroup] || ex.muscle_group)
+            : (EXERCISE_CATEGORY_LABELS[ex.category as keyof typeof EXERCISE_CATEGORY_LABELS] || ex.category);
           mgCounts.set(label, (mgCounts.get(label) || 0) + 1);
           if (!mgExercises.has(label)) mgExercises.set(label, new Set());
           mgExercises.get(label)!.add(s.exercise_id);
