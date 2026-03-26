@@ -304,9 +304,8 @@ export async function getExerciseCountsByCategory(
     where("category", "==", "custom")
   );
   const customSnap = await getDocs(customQ);
-  const customCount = customSnap.docs.filter((d) => d.data().parent_id !== null).length;
-  if (customCount > 0) {
-    counts["custom"] = customCount;
+  if (customSnap.size > 0) {
+    counts["custom"] = customSnap.size;
   }
   return counts;
 }

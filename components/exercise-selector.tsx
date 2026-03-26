@@ -609,43 +609,57 @@ function AddCustomExerciseView({
     setSubmitting(true);
 
     try {
-      let parentId: string | null = null;
-      let exerciseName = trimmed;
-
       const mgValue = muscleGroup || null;
 
-      if (trimmed.includes(":")) {
-        const parts = trimmed.split(":");
-        const parentName = parts[0].trim();
-        exerciseName = trimmed;
+      if (mgValue) {
+        let parentName: string;
+        let exerciseName: string;
 
-        if (parentName) {
-          const existingParent = mgValue ? await findParentExerciseByName(userId, parentName, mgValue) : null;
-          if (existingParent) {
-            parentId = existingParent.id;
-          } else {
-            const newParent = await addExercise({
-              user_id: userId,
-              name: parentName,
-              category: "custom",
-              muscle_group: mgValue,
-              parent_id: null,
-              set_fields: selectedFields,
-            });
-            parentId = newParent.id;
-          }
+        if (trimmed.includes(":")) {
+          const parts = trimmed.split(":");
+          parentName = parts[0].trim();
+          exerciseName = trimmed;
+        } else {
+          parentName = trimmed;
+          exerciseName = `${trimmed}:${trimmed}`;
         }
-      }
 
-      const created = await addExercise({
-        user_id: userId,
-        name: exerciseName,
-        category: "custom",
-        muscle_group: mgValue,
-        parent_id: parentId,
-        set_fields: selectedFields,
-      });
-      onCreated(created);
+        let parentId: string | null = null;
+        const existingParent = await findParentExerciseByName(userId, parentName, mgValue);
+        if (existingParent) {
+          parentId = existingParent.id;
+        } else {
+          const newParent = await addExercise({
+            user_id: userId,
+            name: parentName,
+            category: "custom",
+            muscle_group: mgValue,
+            parent_id: null,
+            set_fields: selectedFields,
+          });
+          parentId = newParent.id;
+        }
+
+        const created = await addExercise({
+          user_id: userId,
+          name: exerciseName,
+          category: "custom",
+          muscle_group: mgValue,
+          parent_id: parentId,
+          set_fields: selectedFields,
+        });
+        onCreated(created);
+      } else {
+        const created = await addExercise({
+          user_id: userId,
+          name: trimmed,
+          category: "custom",
+          muscle_group: null,
+          parent_id: null,
+          set_fields: selectedFields,
+        });
+        onCreated(created);
+      }
     } catch {
       setError("운동 추가에 실패했습니다.");
     } finally {
