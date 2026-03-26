@@ -584,8 +584,8 @@ function AddCustomExerciseView({
   onCreated: (ex: Exercise) => void;
 }) {
   const [name, setName] = useState("");
-  const [muscleGroup, setMuscleGroup] = useState<MuscleGroup>("chest");
-  const [selectedFields, setSelectedFields] = useState<SetFieldType[]>(["weight", "reps"]);
+  const [muscleGroup, setMuscleGroup] = useState<string>("");
+  const [selectedFields, setSelectedFields] = useState<SetFieldType[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -612,13 +612,15 @@ function AddCustomExerciseView({
       let parentId: string | null = null;
       let exerciseName = trimmed;
 
+      const mgValue = muscleGroup || null;
+
       if (trimmed.includes(":")) {
         const parts = trimmed.split(":");
         const parentName = parts[0].trim();
         exerciseName = trimmed;
 
         if (parentName) {
-          const existingParent = await findParentExerciseByName(userId, parentName, muscleGroup);
+          const existingParent = mgValue ? await findParentExerciseByName(userId, parentName, mgValue) : null;
           if (existingParent) {
             parentId = existingParent.id;
           } else {
@@ -626,7 +628,7 @@ function AddCustomExerciseView({
               user_id: userId,
               name: parentName,
               category: "custom",
-              muscle_group: muscleGroup,
+              muscle_group: mgValue,
               parent_id: null,
               set_fields: selectedFields,
             });
@@ -639,7 +641,7 @@ function AddCustomExerciseView({
         user_id: userId,
         name: exerciseName,
         category: "custom",
-        muscle_group: muscleGroup,
+        muscle_group: mgValue,
         parent_id: parentId,
         set_fields: selectedFields,
       });
@@ -672,10 +674,11 @@ function AddCustomExerciseView({
         <label className="text-sm font-medium">주요 운동부위</label>
         <select
           value={muscleGroup}
-          onChange={(e) => setMuscleGroup(e.target.value as MuscleGroup)}
+          onChange={(e) => setMuscleGroup(e.target.value)}
           className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
           data-testid="select-custom-muscle-group"
         >
+          <option value="">선택</option>
           {MUSCLE_GROUPS.map((mg) => (
             <option key={mg} value={mg}>{MUSCLE_GROUP_LABELS[mg]}</option>
           ))}

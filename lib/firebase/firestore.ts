@@ -238,8 +238,7 @@ export async function getExercisesByCategory(
     );
     const snap = await getDocs(q);
     const results = snap.docs
-      .map((d) => normalizeExercise(serializeDoc<Exercise>(d.id, d.data())))
-      .filter((e) => e.parent_id !== null);
+      .map((d) => normalizeExercise(serializeDoc<Exercise>(d.id, d.data())));
     results.sort((a, b) => a.name.localeCompare(b.name));
     return results;
   }

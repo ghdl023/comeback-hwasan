@@ -313,7 +313,7 @@ export default function NotesPage() {
         </div>
       </div>
       <button
-        className="fixed bottom-20 right-5 z-50 w-14 h-14 rounded-full bg-blue-500 hover:bg-blue-600 active:bg-blue-700 text-white shadow-lg flex items-center justify-center transition-colors"
+        className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-14 h-14 rounded-full bg-blue-500 hover:bg-blue-600 active:bg-blue-700 text-white shadow-lg flex items-center justify-center transition-colors"
         onClick={handleOpenCreate}
         data-testid="button-note-add"
       >
