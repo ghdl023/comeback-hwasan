@@ -10,6 +10,8 @@ import {
   getExerciseCountsByMuscleGroup,
   getExerciseCountsByCategory,
   addExercise,
+  updateExercise,
+  deleteExercise,
   findParentExerciseByName,
 } from "@/lib/firebase/firestore";
 import type { Exercise, MuscleGroup, ExerciseCategory, SetFieldType } from "@/lib/types";
@@ -55,13 +57,14 @@ interface ExerciseSelectorProps {
   onBackRef?: React.MutableRefObject<(() => boolean) | null>;
 }
 
-type ViewLevel = "muscle_groups" | "exercises" | "sub_exercises" | "add_custom";
+type ViewLevel = "muscle_groups" | "exercises" | "sub_exercises" | "add_custom" | "edit_custom";
 
 interface NavigationState {
   level: ViewLevel;
   muscleGroup?: MuscleGroup;
   category?: ExerciseCategory;
   parentExercise?: Exercise;
+  editExercise?: Exercise;
 }
 
 export function ExerciseSelector({
@@ -208,9 +211,9 @@ export function ExerciseSelector({
   };
 
   const handleBack = () => {
-    if (nav.level === "add_custom") {
-      setNav({ level: "muscle_groups" });
-      setExercises([]);
+    if (nav.level === "add_custom" || nav.level === "edit_custom") {
+      setNav({ level: "exercises", category: "custom" as ExerciseCategory });
+      loadExercisesForCategory("custom" as ExerciseCategory);
     } else if (nav.level === "sub_exercises") {
       if (nav.category) {
         setNav({ level: "exercises", category: nav.category });
@@ -236,7 +239,7 @@ export function ExerciseSelector({
         setSearchQuery("");
         return true;
       }
-      if (nav.level === "sub_exercises" || nav.level === "exercises" || nav.level === "add_custom") {
+      if (nav.level === "sub_exercises" || nav.level === "exercises" || nav.level === "add_custom" || nav.level === "edit_custom") {
         handleBack();
         return true;
       }
@@ -272,6 +275,9 @@ export function ExerciseSelector({
     }
     if (nav.level === "add_custom") {
       return "커스텀 운동 추가";
+    }
+    if (nav.level === "edit_custom") {
+      return "커스텀 운동 수정";
     }
     return "운동 선택";
   }, [nav, isSearching]);
@@ -350,7 +356,19 @@ export function ExerciseSelector({
           <AddCustomExerciseView
             userId={user?.uid || ""}
             onCreated={(ex) => {
-              setNav({ level: "muscle_groups" });
+              setNav({ level: "exercises", category: "custom" as ExerciseCategory });
+              loadExercisesForCategory("custom" as ExerciseCategory);
+              loadMuscleGroupCounts();
+              loadCategoryCounts();
+              loadAllExercises();
+            }}
+          />
+        ) : nav.level === "edit_custom" && nav.editExercise ? (
+          <EditCustomExerciseView
+            exercise={nav.editExercise}
+            onUpdated={() => {
+              setNav({ level: "exercises", category: "custom" as ExerciseCategory });
+              loadExercisesForCategory("custom" as ExerciseCategory);
               loadMuscleGroupCounts();
               loadCategoryCounts();
               loadAllExercises();
@@ -368,12 +386,20 @@ export function ExerciseSelector({
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         ) : nav.level === "exercises" && nav.category === "custom" ? (
-          <ExerciseListView
+          <CustomExerciseListView
             exercises={exercises}
             selected={selected}
             onSelectExercise={handleSelectExercise}
-            showChevron={false}
             existingIds={existingExerciseIds}
+            onEdit={(ex) => setNav({ level: "edit_custom", editExercise: ex })}
+            onDelete={async (ex) => {
+              if (!confirm(`"${ex.name}" 운동을 삭제하시겠습니까?`)) return;
+              await deleteExercise(ex.id);
+              loadExercisesForCategory("custom" as ExerciseCategory);
+              loadMuscleGroupCounts();
+              loadCategoryCounts();
+              loadAllExercises();
+            }}
           />
         ) : nav.level === "exercises" ? (
           <ExerciseListView
@@ -736,6 +762,227 @@ function AddCustomExerciseView({
       >
         {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "운동 추가하기"}
       </Button>
+    </div>
+  );
+}
+
+function EditCustomExerciseView({
+  exercise,
+  onUpdated,
+}: {
+  exercise: Exercise;
+  onUpdated: () => void;
+}) {
+  const [name, setName] = useState(exercise.name);
+  const [muscleGroup, setMuscleGroup] = useState<string>(exercise.muscle_group || "");
+  const [selectedFields, setSelectedFields] = useState<SetFieldType[]>(
+    exercise.set_fields?.length > 0 ? [...exercise.set_fields] : []
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const toggleField = (field: SetFieldType) => {
+    setSelectedFields((prev) =>
+      prev.includes(field) ? prev.filter((f) => f !== field) : [...prev, field]
+    );
+  };
+
+  const handleSubmit = async () => {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError("운동명을 입력해주세요.");
+      return;
+    }
+    if (selectedFields.length === 0) {
+      setError("운동방식을 하나 이상 선택해주세요.");
+      return;
+    }
+    setError("");
+    setSubmitting(true);
+
+    try {
+      await updateExercise(exercise.id, {
+        name: trimmed,
+        muscle_group: muscleGroup || null,
+        set_fields: selectedFields,
+      });
+      onUpdated();
+    } catch {
+      setError("운동 수정에 실패했습니다.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="px-4 py-4 space-y-5">
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium">운동명</label>
+        <Input
+          placeholder="운동명 입력"
+          value={name}
+          onChange={(e) => { setName(e.target.value.slice(0, 30)); setError(""); }}
+          maxLength={30}
+          data-testid="input-edit-custom-exercise-name"
+        />
+        <p className="text-[11px] text-muted-foreground text-right">{name.length}/30</p>
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium">주요 운동부위</label>
+        <select
+          value={muscleGroup}
+          onChange={(e) => setMuscleGroup(e.target.value)}
+          className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+          data-testid="select-edit-custom-muscle-group"
+        >
+          <option value="">선택</option>
+          {MUSCLE_GROUPS.map((mg) => (
+            <option key={mg} value={mg}>{MUSCLE_GROUP_LABELS[mg]}</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium">운동방식</label>
+        <div className="flex flex-wrap gap-2">
+          {ALL_SET_FIELDS.map((field) => {
+            const active = selectedFields.includes(field);
+            return (
+              <button
+                key={field}
+                type="button"
+                onClick={() => toggleField(field)}
+                className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                  active
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-muted/50 text-muted-foreground border-border hover:bg-muted"
+                }`}
+                data-testid={`toggle-edit-set-field-${field}`}
+              >
+                {SET_FIELD_LABELS[field]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {error && (
+        <p className="text-xs text-red-500" data-testid="text-edit-custom-exercise-error">{error}</p>
+      )}
+
+      <Button
+        className="w-full"
+        size="lg"
+        disabled={submitting}
+        onClick={handleSubmit}
+        data-testid="button-submit-edit-custom-exercise"
+      >
+        {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "수정하기"}
+      </Button>
+    </div>
+  );
+}
+
+function CustomExerciseListView({
+  exercises,
+  selected,
+  onSelectExercise,
+  existingIds = new Set(),
+  onEdit,
+  onDelete,
+}: {
+  exercises: Exercise[];
+  selected: Exercise[];
+  onSelectExercise: (ex: Exercise) => void;
+  existingIds?: Set<string>;
+  onEdit: (ex: Exercise) => void;
+  onDelete: (ex: Exercise) => void;
+}) {
+  if (exercises.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+        <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center mb-3">
+          <Dumbbell className="h-6 w-6 text-muted-foreground" />
+        </div>
+        <p className="text-sm text-muted-foreground">등록된 커스텀 운동이 없습니다</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="divide-y">
+      {exercises.map((ex) => {
+        const isSelected = selected.some((s) => s.id === ex.id);
+        const isExisting = existingIds.has(ex.id);
+        return (
+          <div
+            key={ex.id}
+            className={`flex items-center ${isExisting ? "opacity-50" : ""}`}
+          >
+            <button
+              className="flex-1 flex items-center gap-3 px-4 py-3.5 hover:bg-muted/50 active:bg-muted transition-colors text-left min-w-0"
+              onClick={() => {
+                if (isExisting) return;
+                onSelectExercise(ex);
+              }}
+              data-testid={`button-exercise-${ex.id}`}
+            >
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-medium truncate">{ex.name}</p>
+                  <CustomBadge />
+                </div>
+                {ex.muscle_group && (
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {MUSCLE_GROUP_LABELS[ex.muscle_group as MuscleGroup] || ex.muscle_group}
+                  </p>
+                )}
+              </div>
+              {isExisting && (
+                <span className="text-xs text-muted-foreground shrink-0">추가됨</span>
+              )}
+            </button>
+            <div className="flex items-center gap-0.5 pr-2 shrink-0">
+              <button
+                className="p-2 text-muted-foreground hover:text-foreground transition-colors"
+                onClick={() => onEdit(ex)}
+                data-testid={`button-edit-custom-${ex.id}`}
+              >
+                <Settings2 className="h-4 w-4" />
+              </button>
+              <button
+                className="p-2 text-muted-foreground hover:text-destructive transition-colors"
+                onClick={() => onDelete(ex)}
+                data-testid={`button-delete-custom-${ex.id}`}
+              >
+                <X className="h-4 w-4" />
+              </button>
+              {!isExisting && (
+                <button
+                  className={`pl-1 py-3.5 shrink-0 transition-colors ${
+                    isSelected ? "text-primary" : "text-muted-foreground"
+                  }`}
+                  onClick={() => onSelectExercise(ex)}
+                  data-testid={`button-toggle-exercise-${ex.id}`}
+                >
+                  <div
+                    className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
+                      isSelected
+                        ? "border-primary bg-primary"
+                        : "border-muted-foreground/30"
+                    }`}
+                  >
+                    {isSelected && (
+                      <Check className="h-3 w-3 text-primary-foreground" />
+                    )}
+                  </div>
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
