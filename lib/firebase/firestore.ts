@@ -234,7 +234,8 @@ export async function getExercisesByCategory(
     const q = query(
       collection(db, "exercises"),
       where("user_id", "==", userId),
-      where("category", "==", "custom")
+      where("category", "==", "custom"),
+      where("parent_id", "==", null)
     );
     const snap = await getDocs(q);
     const results = snap.docs
@@ -301,7 +302,8 @@ export async function getExerciseCountsByCategory(
   const customQ = query(
     collection(db, "exercises"),
     where("user_id", "==", userId),
-    where("category", "==", "custom")
+    where("category", "==", "custom"),
+    where("parent_id", "==", null)
   );
   const customSnap = await getDocs(customQ);
   if (customSnap.size > 0) {

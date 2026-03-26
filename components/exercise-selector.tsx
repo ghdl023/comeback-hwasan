@@ -400,6 +400,29 @@ export function ExerciseSelector({
               loadCategoryCounts();
               loadAllExercises();
             }}
+            onClickExercise={(ex) => {
+              setNav({ level: "sub_exercises", category: "custom" as ExerciseCategory, parentExercise: ex });
+              loadChildExercises(ex);
+            }}
+            showChevron={true}
+          />
+        ) : nav.level === "sub_exercises" && nav.category === "custom" ? (
+          <CustomExerciseListView
+            exercises={exercises}
+            selected={selected}
+            onSelectExercise={handleSelectExercise}
+            existingIds={existingExerciseIds}
+            onEdit={(ex) => setNav({ level: "edit_custom", editExercise: ex })}
+            onDelete={async (ex) => {
+              if (!confirm(`"${ex.name}" 운동을 삭제하시겠습니까?`)) return;
+              await deleteExercise(ex.id);
+              if (nav.parentExercise) {
+                loadChildExercises(nav.parentExercise);
+              }
+              loadCategoryCounts();
+              loadAllExercises();
+            }}
+            showChevron={false}
           />
         ) : nav.level === "exercises" ? (
           <ExerciseListView
@@ -676,12 +699,40 @@ function AddCustomExerciseView({
         });
         onCreated(created);
       } else {
+        let parentName: string;
+        let exerciseName: string;
+
+        if (trimmed.includes(":")) {
+          const parts = trimmed.split(":");
+          parentName = parts[0].trim();
+          exerciseName = trimmed;
+        } else {
+          parentName = trimmed;
+          exerciseName = `${trimmed}:${trimmed}`;
+        }
+
+        let parentId: string | null = null;
+        const existingParent = await findParentExerciseByName(userId, parentName, null);
+        if (existingParent) {
+          parentId = existingParent.id;
+        } else {
+          const newParent = await addExercise({
+            user_id: userId,
+            name: parentName,
+            category: "custom",
+            muscle_group: null,
+            parent_id: null,
+            set_fields: selectedFields,
+          });
+          parentId = newParent.id;
+        }
+
         const created = await addExercise({
           user_id: userId,
-          name: trimmed,
+          name: exerciseName,
           category: "custom",
           muscle_group: null,
-          parent_id: null,
+          parent_id: parentId,
           set_fields: selectedFields,
         });
         onCreated(created);
@@ -891,6 +942,8 @@ function CustomExerciseListView({
   existingIds = new Set(),
   onEdit,
   onDelete,
+  onClickExercise,
+  showChevron,
 }: {
   exercises: Exercise[];
   selected: Exercise[];
@@ -898,6 +951,8 @@ function CustomExerciseListView({
   existingIds?: Set<string>;
   onEdit: (ex: Exercise) => void;
   onDelete: (ex: Exercise) => void;
+  onClickExercise?: (ex: Exercise) => void;
+  showChevron: boolean;
 }) {
   if (exercises.length === 0) {
     return (
@@ -924,7 +979,11 @@ function CustomExerciseListView({
               className="flex-1 flex items-center gap-3 px-4 py-3.5 hover:bg-muted/50 active:bg-muted transition-colors text-left min-w-0"
               onClick={() => {
                 if (isExisting) return;
-                onSelectExercise(ex);
+                if (showChevron && onClickExercise) {
+                  onClickExercise(ex);
+                } else {
+                  onSelectExercise(ex);
+                }
               }}
               data-testid={`button-exercise-${ex.id}`}
             >
@@ -939,9 +998,11 @@ function CustomExerciseListView({
                   </p>
                 )}
               </div>
-              {isExisting && (
+              {isExisting ? (
                 <span className="text-xs text-muted-foreground shrink-0">추가됨</span>
-              )}
+              ) : showChevron ? (
+                <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+              ) : null}
             </button>
             <div className="flex items-center gap-0.5 pr-2 shrink-0">
               <button
@@ -958,7 +1019,7 @@ function CustomExerciseListView({
               >
                 <X className="h-4 w-4" />
               </button>
-              {!isExisting && (
+              {!showChevron && !isExisting && (
                 <button
                   className={`pl-1 py-3.5 shrink-0 transition-colors ${
                     isSelected ? "text-primary" : "text-muted-foreground"
