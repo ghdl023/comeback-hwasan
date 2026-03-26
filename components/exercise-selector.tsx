@@ -1005,20 +1005,24 @@ function CustomExerciseListView({
               ) : null}
             </button>
             <div className="flex items-center gap-0.5 pr-2 shrink-0">
-              <button
-                className="p-2 text-muted-foreground hover:text-foreground transition-colors"
-                onClick={() => onEdit(ex)}
-                data-testid={`button-edit-custom-${ex.id}`}
-              >
-                <Settings2 className="h-4 w-4" />
-              </button>
-              <button
-                className="p-2 text-muted-foreground hover:text-destructive transition-colors"
-                onClick={() => onDelete(ex)}
-                data-testid={`button-delete-custom-${ex.id}`}
-              >
-                <X className="h-4 w-4" />
-              </button>
+              {!showChevron && (
+                <>
+                  <button
+                    className="p-2 text-muted-foreground hover:text-foreground transition-colors"
+                    onClick={() => onEdit(ex)}
+                    data-testid={`button-edit-custom-${ex.id}`}
+                  >
+                    <Settings2 className="h-4 w-4" />
+                  </button>
+                  <button
+                    className="p-2 text-muted-foreground hover:text-destructive transition-colors"
+                    onClick={() => onDelete(ex)}
+                    data-testid={`button-delete-custom-${ex.id}`}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </>
+              )}
               {!showChevron && !isExisting && (
                 <button
                   className={`pl-1 py-3.5 shrink-0 transition-colors ${
