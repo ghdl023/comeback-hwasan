@@ -87,6 +87,7 @@ export async function createUser(data: {
     last_login_at: "",
   };
   const docRef = await addDoc(collection(db, "users"), userData);
+  await updateDoc(docRef, { uid: docRef.id });
   return normalizeAppUser({ ...userData, uid: docRef.id } as AppUser);
 }
 
