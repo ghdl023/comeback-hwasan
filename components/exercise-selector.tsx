@@ -22,6 +22,7 @@ import {
   EXERCISE_CATEGORIES,
   EXERCISE_CATEGORY_LABELS,
   SET_FIELD_LABELS,
+  DEFAULT_SET_FIELDS,
   getCategoryLabel,
 } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -632,9 +633,10 @@ function AddCustomExerciseView({
   userId: string;
   onCreated: (ex: Exercise) => void;
 }) {
-  const [name, setName] = useState("");
+  const [parentName, setParentName] = useState("");
+  const [detailName, setDetailName] = useState("");
   const [muscleGroup, setMuscleGroup] = useState<string>("");
-  const [selectedFields, setSelectedFields] = useState<SetFieldType[]>([]);
+  const [selectedFields, setSelectedFields] = useState<SetFieldType[]>([...DEFAULT_SET_FIELDS, "rpe"]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -645,9 +647,14 @@ function AddCustomExerciseView({
   };
 
   const handleSubmit = async () => {
-    const trimmed = name.trim();
-    if (!trimmed) {
+    const trimmedParent = parentName.trim();
+    const trimmedDetail = detailName.trim();
+    if (!trimmedParent) {
       setError("운동명을 입력해주세요.");
+      return;
+    }
+    if (!trimmedDetail) {
+      setError("운동 상세명을 입력해주세요.");
       return;
     }
     if (selectedFields.length === 0) {
@@ -660,83 +667,31 @@ function AddCustomExerciseView({
     try {
       const mgValue = muscleGroup || null;
 
-      if (mgValue) {
-        let parentName: string;
-        let exerciseName: string;
-
-        if (trimmed.includes(":")) {
-          const parts = trimmed.split(":");
-          parentName = parts[0].trim();
-          exerciseName = trimmed;
-        } else {
-          parentName = trimmed;
-          exerciseName = `${trimmed}:${trimmed}`;
-        }
-
-        let parentId: string | null = null;
-        const existingParent = await findParentExerciseByName(userId, parentName, mgValue);
-        if (existingParent) {
-          parentId = existingParent.id;
-        } else {
-          const newParent = await addExercise({
-            user_id: userId,
-            name: parentName,
-            category: "custom",
-            muscle_group: mgValue,
-            parent_id: null,
-            set_fields: selectedFields,
-          });
-          parentId = newParent.id;
-        }
-
-        const created = await addExercise({
+      let parentId: string | null = null;
+      const existingParent = await findParentExerciseByName(userId, trimmedParent, mgValue);
+      if (existingParent) {
+        parentId = existingParent.id;
+      } else {
+        const newParent = await addExercise({
           user_id: userId,
-          name: exerciseName,
+          name: trimmedParent,
           category: "custom",
           muscle_group: mgValue,
-          parent_id: parentId,
+          parent_id: null,
           set_fields: selectedFields,
         });
-        onCreated(created);
-      } else {
-        let parentName: string;
-        let exerciseName: string;
-
-        if (trimmed.includes(":")) {
-          const parts = trimmed.split(":");
-          parentName = parts[0].trim();
-          exerciseName = trimmed;
-        } else {
-          parentName = trimmed;
-          exerciseName = `${trimmed}:${trimmed}`;
-        }
-
-        let parentId: string | null = null;
-        const existingParent = await findParentExerciseByName(userId, parentName, null);
-        if (existingParent) {
-          parentId = existingParent.id;
-        } else {
-          const newParent = await addExercise({
-            user_id: userId,
-            name: parentName,
-            category: "custom",
-            muscle_group: null,
-            parent_id: null,
-            set_fields: selectedFields,
-          });
-          parentId = newParent.id;
-        }
-
-        const created = await addExercise({
-          user_id: userId,
-          name: exerciseName,
-          category: "custom",
-          muscle_group: null,
-          parent_id: parentId,
-          set_fields: selectedFields,
-        });
-        onCreated(created);
+        parentId = newParent.id;
       }
+
+      const created = await addExercise({
+        user_id: userId,
+        name: trimmedDetail,
+        category: "custom",
+        muscle_group: mgValue,
+        parent_id: parentId,
+        set_fields: selectedFields,
+      });
+      onCreated(created);
     } catch {
       setError("운동 추가에 실패했습니다.");
     } finally {
@@ -747,33 +702,45 @@ function AddCustomExerciseView({
   return (
     <div className="px-4 py-4 space-y-5">
       <div className="space-y-1.5">
-        <label className="text-sm font-medium">운동명</label>
-        <Input
-          placeholder="운동명 입력"
-          value={name}
-          onChange={(e) => { setName(e.target.value.slice(0, 30)); setError(""); }}
-          maxLength={30}
-          data-testid="input-custom-exercise-name"
-        />
-        <p className="text-[11px] text-muted-foreground leading-relaxed">
-          &apos;스쿼트:바벨&apos; 형식으로 운동명을 지정하면 &apos;스쿼트&apos;라는 상위 그룹에 &apos;바벨&apos; 운동이 속하게 됩니다.
-        </p>
-        <p className="text-[11px] text-muted-foreground text-right">{name.length}/30</p>
-      </div>
-
-      <div className="space-y-1.5">
-        <label className="text-sm font-medium">주요 운동부위</label>
+        <label className="text-sm font-medium">주요 운동부위 (선택)</label>
         <select
           value={muscleGroup}
           onChange={(e) => setMuscleGroup(e.target.value)}
           className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
           data-testid="select-custom-muscle-group"
         >
-          <option value="">선택</option>
+          <option value="">미선택</option>
           {MUSCLE_GROUPS.map((mg) => (
             <option key={mg} value={mg}>{MUSCLE_GROUP_LABELS[mg]}</option>
           ))}
         </select>
+        <p className="text-[11px] text-muted-foreground leading-relaxed">
+          운동부위를 선택하면 해당 부위의 운동목록에도 표시됩니다.
+        </p>
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium">운동명 (중분류) *</label>
+        <Input
+          placeholder="예: 스쿼트"
+          value={parentName}
+          onChange={(e) => { setParentName(e.target.value.slice(0, 30)); setError(""); }}
+          maxLength={30}
+          data-testid="input-custom-exercise-name"
+        />
+        <p className="text-[11px] text-muted-foreground text-right">{parentName.length}/30</p>
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium">운동 상세명 *</label>
+        <Input
+          placeholder="예: 바벨 스쿼트"
+          value={detailName}
+          onChange={(e) => { setDetailName(e.target.value.slice(0, 30)); setError(""); }}
+          maxLength={30}
+          data-testid="input-custom-exercise-detail-name"
+        />
+        <p className="text-[11px] text-muted-foreground text-right">{detailName.length}/30</p>
       </div>
 
       <div className="space-y-1.5">
