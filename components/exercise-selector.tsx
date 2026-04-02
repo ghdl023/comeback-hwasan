@@ -417,9 +417,17 @@ export function ExerciseSelector({
             onDelete={async (ex) => {
               if (!confirm(`"${ex.name}" 운동을 삭제하시겠습니까?`)) return;
               await deleteExercise(ex.id);
-              if (nav.parentExercise) {
-                loadChildExercises(nav.parentExercise);
+              if (nav.parentExercise && user) {
+                const remaining = await getChildExercises(user.uid, nav.parentExercise.id);
+                if (remaining.length === 0) {
+                  await deleteExercise(nav.parentExercise.id);
+                  setNav({ level: "exercises", category: "custom" as ExerciseCategory });
+                  loadExercisesForCategory("custom" as ExerciseCategory);
+                } else {
+                  loadChildExercises(nav.parentExercise);
+                }
               }
+              loadMuscleGroupCounts();
               loadCategoryCounts();
               loadAllExercises();
             }}
