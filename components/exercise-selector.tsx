@@ -1114,7 +1114,7 @@ function ExerciseListView({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <p className="text-sm font-medium truncate">{ex.name}</p>
-                  {ex.user_id !== "system" && <CustomBadge />}
+                  {ex.user_id !== "system" && ex.category === "custom" && <CustomBadge />}
                 </div>
                 {ex.category && ex.category !== "custom" && (
                   <p className="text-xs text-muted-foreground mt-0.5">
@@ -1207,7 +1207,7 @@ function SearchResultsView({
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5">
                 <p className="text-sm font-medium truncate">{ex.name}</p>
-                {ex.user_id !== "system" && <CustomBadge />}
+                {ex.user_id !== "system" && ex.category === "custom" && <CustomBadge />}
               </div>
               <div className="flex items-center gap-2 mt-0.5">
                 {ex.muscle_group && (

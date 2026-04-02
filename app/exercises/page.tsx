@@ -6,6 +6,8 @@ import {
   addExercise,
   updateExercise,
   deleteExercise,
+  getExercisesByMuscleGroup,
+  findParentExerciseByName,
 } from "@/lib/firebase/firestore";
 import type { Exercise, MuscleGroup, SetFieldType } from "@/lib/types";
 import { EXERCISE_CATEGORIES, EXERCISE_CATEGORY_LABELS, MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, SET_FIELD_LABELS, DEFAULT_SET_FIELDS, getCategoryLabel } from "@/lib/types";
@@ -58,9 +60,12 @@ export default function ExercisesPage() {
 
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
+  const [detailName, setDetailName] = useState("");
   const [category, setCategory] = useState<ExerciseCategory>("system");
   const [muscleGroup, setMuscleGroup] = useState("");
-  const [newSetFields, setNewSetFields] = useState<SetFieldType[]>([...DEFAULT_SET_FIELDS]);
+  const [parentExercises, setParentExercises] = useState<Exercise[]>([]);
+  const [selectedParentId, setSelectedParentId] = useState<string>("");
+  const [newSetFields, setNewSetFields] = useState<SetFieldType[]>([...DEFAULT_SET_FIELDS, "rpe"]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -89,11 +94,56 @@ export default function ExercisesPage() {
     fetchExercises();
   }, [fetchExercises]);
 
-  const handleAdd = async () => {
-    if (!name.trim() || !user) {
-      setError("운동 이름을 입력해주세요.");
+  const loadParentExercises = useCallback(async (mg: string) => {
+    if (!user || !mg) {
+      setParentExercises([]);
       return;
     }
+    try {
+      const exs = await getExercisesByMuscleGroup(user.uid, mg);
+      const systemParents = exs.filter(e => e.user_id === "system" && (!e.category || e.category === "system"));
+      setParentExercises(systemParents);
+    } catch {
+      setParentExercises([]);
+    }
+  }, [user]);
+
+  const handleMuscleGroupChange = (mg: string) => {
+    setMuscleGroup(mg);
+    setSelectedParentId("");
+    setName("");
+    if (category === "system" && mg) {
+      loadParentExercises(mg);
+    } else {
+      setParentExercises([]);
+    }
+  };
+
+  const handleAdd = async () => {
+    if (!user) return;
+    const isSystem = category === "system";
+    const userId = isSystem ? "system" : user.uid;
+
+    if (isSystem) {
+      if (!muscleGroup) {
+        setError("운동 부위를 선택해주세요.");
+        return;
+      }
+      if (!name.trim()) {
+        setError("운동명을 입력해주세요.");
+        return;
+      }
+      if (!detailName.trim()) {
+        setError("운동 상세명을 입력해주세요.");
+        return;
+      }
+    } else {
+      if (!name.trim()) {
+        setError("운동 이름을 입력해주세요.");
+        return;
+      }
+    }
+
     if (newSetFields.length === 0) {
       setError("세트 항목을 1개 이상 선택해주세요.");
       return;
@@ -101,21 +151,58 @@ export default function ExercisesPage() {
     setSaving(true);
     setError("");
     try {
-      const data = await addExercise({
-        user_id: user.uid,
-        name: name.trim(),
-        category,
-        muscle_group: muscleGroup || null,
-        parent_id: null,
-        set_fields: newSetFields,
-      });
+      const addedExercises: Exercise[] = [];
+
+      if (isSystem) {
+        let parentId = selectedParentId;
+        if (!parentId) {
+          const existingParent = await findParentExerciseByName(userId, name.trim(), muscleGroup);
+          if (existingParent) {
+            parentId = existingParent.id;
+          } else {
+            const parentData = await addExercise({
+              user_id: userId,
+              name: name.trim(),
+              category: "system",
+              muscle_group: muscleGroup || null,
+              parent_id: null,
+              set_fields: newSetFields,
+            });
+            parentId = parentData.id;
+            addedExercises.push(parentData);
+          }
+        }
+        const childData = await addExercise({
+          user_id: userId,
+          name: detailName.trim(),
+          category: "system",
+          muscle_group: muscleGroup || null,
+          parent_id: parentId,
+          set_fields: newSetFields,
+        });
+        addedExercises.push(childData);
+      } else {
+        const data = await addExercise({
+          user_id: userId,
+          name: name.trim(),
+          category,
+          muscle_group: muscleGroup || null,
+          parent_id: null,
+          set_fields: newSetFields,
+        });
+        addedExercises.push(data);
+      }
+
       setExercises((prev) =>
-        [...prev, data].sort((a, b) => a.name.localeCompare(b.name))
+        [...prev, ...addedExercises].sort((a, b) => a.name.localeCompare(b.name))
       );
       setName("");
+      setDetailName("");
       setCategory("system");
       setMuscleGroup("");
-      setNewSetFields([...DEFAULT_SET_FIELDS]);
+      setSelectedParentId("");
+      setParentExercises([]);
+      setNewSetFields([...DEFAULT_SET_FIELDS, "rpe"]);
       setShowForm(false);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "운동 추가에 실패했습니다");
@@ -266,25 +353,15 @@ export default function ExercisesPage() {
         <Card className="p-4 space-y-3 border-dashed border-2">
           <p className="text-sm font-medium">새 운동 추가</p>
           <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs">이름 *</Label>
-              <Input
-                placeholder="예: 벤치프레스"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="h-9"
-                data-testid="input-exercise-name"
-              />
-            </div>
             <div className={`grid ${category === "system" ? "grid-cols-2" : "grid-cols-1"} gap-3`}>
               <div className="space-y-1.5">
-                <Label className="text-xs">카테고리</Label>
-                <Select value={category} onValueChange={(v) => { setCategory(v as ExerciseCategory); if (v !== "system") setMuscleGroup(""); }}>
+                <Label className="text-xs">카테고리 *</Label>
+                <Select value={category} onValueChange={(v) => { setCategory(v as ExerciseCategory); if (v !== "system") { setMuscleGroup(""); setParentExercises([]); setSelectedParentId(""); setName(""); setDetailName(""); } }}>
                   <SelectTrigger className="h-9" data-testid="select-exercise-category">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {EXERCISE_CATEGORIES.map((c) => (
+                    {EXERCISE_CATEGORIES.filter(c => c !== "custom").map((c) => (
                       <SelectItem key={c} value={c}>
                         {EXERCISE_CATEGORY_LABELS[c]}
                       </SelectItem>
@@ -294,8 +371,8 @@ export default function ExercisesPage() {
               </div>
               {category === "system" && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs">운동 부위</Label>
-                  <Select value={muscleGroup} onValueChange={setMuscleGroup}>
+                  <Label className="text-xs">운동 부위 *</Label>
+                  <Select value={muscleGroup} onValueChange={handleMuscleGroupChange}>
                     <SelectTrigger className="h-9" data-testid="select-exercise-muscle">
                       <SelectValue placeholder="선택..." />
                     </SelectTrigger>
@@ -310,6 +387,69 @@ export default function ExercisesPage() {
                 </div>
               )}
             </div>
+            {category === "system" && muscleGroup && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">운동명 (중분류) *</Label>
+                {parentExercises.length > 0 ? (
+                  <div className="space-y-2">
+                    <Select value={selectedParentId || "__new__"} onValueChange={(v) => { if (v === "__new__") { setSelectedParentId(""); setName(""); } else { setSelectedParentId(v); const found = parentExercises.find(e => e.id === v); if (found) setName(found.name); } }}>
+                      <SelectTrigger className="h-9" data-testid="select-parent-exercise">
+                        <SelectValue placeholder="기존 운동명 선택 또는 새로 입력" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__new__">+ 새 운동명 직접 입력</SelectItem>
+                        {parentExercises.map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {!selectedParentId && (
+                      <Input
+                        placeholder="예: 벤치프레스"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        className="h-9"
+                        data-testid="input-exercise-name"
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <Input
+                    placeholder="예: 벤치프레스"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="h-9"
+                    data-testid="input-exercise-name"
+                  />
+                )}
+              </div>
+            )}
+            {category === "system" && muscleGroup && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">운동 상세명 *</Label>
+                <Input
+                  placeholder="예: 바벨 벤치프레스"
+                  value={detailName}
+                  onChange={(e) => setDetailName(e.target.value)}
+                  className="h-9"
+                  data-testid="input-exercise-detail-name"
+                />
+              </div>
+            )}
+            {category !== "system" && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">이름 *</Label>
+                <Input
+                  placeholder="예: 러닝"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="h-9"
+                  data-testid="input-exercise-name"
+                />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label className="text-xs">세트 설정 항목</Label>
               <SetFieldSelector selected={newSetFields} onChange={setNewSetFields} />
@@ -320,7 +460,7 @@ export default function ExercisesPage() {
               size="sm"
               className="h-8"
               onClick={handleAdd}
-              disabled={saving || !name.trim()}
+              disabled={saving || (category === "system" ? (!name.trim() || !detailName.trim()) : !name.trim())}
               data-testid="button-save-exercise"
             >
               {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

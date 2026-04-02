@@ -329,6 +329,7 @@ export async function findParentExerciseByName(
   if (muscleGroup) {
     const matched = snap.docs.find((d) => d.data().muscle_group === muscleGroup);
     if (matched) return normalizeExercise(serializeDoc<Exercise>(matched.id, matched.data()));
+    return null;
   }
   return normalizeExercise(serializeDoc<Exercise>(snap.docs[0].id, snap.docs[0].data()));
 }
