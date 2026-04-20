@@ -69,6 +69,7 @@ interface LocalSet {
   incline: number | null;
   rpe: number | null;
   completed: boolean;
+  weightUnit: "kg" | "lb";
   workout_id: string;
   exercise_id: string;
   isNew?: boolean;
@@ -221,29 +222,6 @@ export function SetEditor({
   const effectiveRestingSetIdx = isTimerForThisExercise ? restingSetIdx : null;
 
   const setsKey = useMemo(() => sets.map((s) => s.id).sort().join(","), [sets]);
-  useEffect(() => {
-    const mapped = sets
-      .filter((s) => s.exercise_id === exerciseId)
-      .sort((a, b) => a.set_number - b.set_number)
-      .map((s) => ({
-        id: s.id,
-        set_number: s.set_number,
-        weight: s.weight,
-        reps: s.reps,
-        rest_seconds: s.rest_seconds ?? null,
-        speed: s.speed ?? null,
-        duration_seconds: s.duration_seconds ?? null,
-        incline: s.incline ?? null,
-        rpe: s.rpe ?? null,
-        completed: s.completed ?? false,
-        workout_id: s.workout_id,
-        exercise_id: s.exercise_id,
-      }));
-    setLocalSets(mapped);
-  }, [setsKey, exerciseId]);
-
-  const localSetsRef = useRef(localSets);
-  localSetsRef.current = localSets;
 
   const syncToParent = useCallback((updatedLocal: LocalSet[]) => {
     const synced = updatedLocal.map((s) => ({
@@ -259,10 +237,52 @@ export function SetEditor({
       incline: s.incline,
       rpe: s.rpe,
       completed: s.completed,
+      weightUnit: s.weightUnit,
       created_at: sets.find((orig) => orig.id === s.id)?.created_at || new Date().toISOString(),
     }));
     onSetsChanged(synced);
   }, [sets, onSetsChanged]);
+
+  const handleWeightUnitToggle = useCallback((idx: number) => {
+    setLocalSets((prev) => {
+      const updated = prev.map((s, i) => {
+        if (i !== idx) return s;
+        const nextUnit = s.weightUnit === "kg" ? "lb" : "kg";
+        const updatedSet = { ...s, weightUnit: nextUnit };
+        if (!s.isNew) {
+          updateWorkoutSet(s.id, { weightUnit: nextUnit }).catch(console.error);
+        }
+        return updatedSet;
+      });
+      syncToParent(updated);
+      return updated;
+    });
+  }, [syncToParent]);
+
+  useEffect(() => {
+    const mapped = sets
+      .filter((s) => s.exercise_id === exerciseId)
+      .sort((a, b) => a.set_number - b.set_number)
+      .map((s) => ({
+        id: s.id,
+        set_number: s.set_number,
+        weight: s.weight,
+        reps: s.reps,
+        rest_seconds: s.rest_seconds ?? null,
+        speed: s.speed ?? null,
+        duration_seconds: s.duration_seconds ?? null,
+        incline: s.incline ?? null,
+        rpe: s.rpe ?? null,
+        completed: s.completed ?? false,
+        weightUnit: (s.weightUnit ?? "kg") as "kg" | "lb",
+        workout_id: s.workout_id,
+        exercise_id: s.exercise_id,
+      }));
+    setLocalSets(mapped);
+  }, [setsKey, exerciseId]);
+
+  const localSetsRef = useRef(localSets);
+  localSetsRef.current = localSets;
 
   useEffect(() => {
     if (!isTimerForThisExercise) return;
@@ -326,6 +346,7 @@ export function SetEditor({
         rpe: setData.rpe,
         completed: setData.completed,
         set_number: setData.set_number,
+        weightUnit: setData.weightUnit,
       }).catch(console.error);
       delete saveTimers.current[key];
     }, 600);
@@ -465,6 +486,7 @@ export function SetEditor({
         incline: lastSet?.incline ?? (activeSetFields.includes("incline") ? 0 : null),
         rpe: lastSet?.rpe ?? null,
         completed: false,
+        weightUnit: lastSet?.weightUnit ?? "kg",
         workout_id: workoutId,
         exercise_id: exerciseId,
       };
@@ -496,6 +518,7 @@ export function SetEditor({
       incline: s.incline,
       rpe: s.rpe,
       completed: s.completed,
+      weightUnit: s.weightUnit,
       created_at: sets.find((orig) => orig.id === s.id)?.created_at || new Date().toISOString(),
     }));
     onSetsChanged(updatedSets);
@@ -659,6 +682,19 @@ export function SetEditor({
                               step={SET_FIELD_STEPS[field]}
                               onChange={(v) => handleFieldChange(idx, field, v)}
                               onAdjust={(d) => handleFieldAdjust(idx, field, d)}
+                            />
+                          );
+                        }
+                        if (field === "weight") {
+                          return (
+                            <WeightFieldRow
+                              key={field}
+                              value={s.weight}
+                              step={SET_FIELD_STEPS["weight"]}
+                              isLb={s.weightUnit === "lb"}
+                              onToggleUnit={() => handleWeightUnitToggle(idx)}
+                              onChange={(v) => handleFieldChange(idx, "weight", v)}
+                              onAdjust={(d) => handleFieldAdjust(idx, "weight", d)}
                             />
                           );
                         }
@@ -1100,6 +1136,80 @@ function SetFieldRow({
         </Button>
         <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0" variant="outline" onClick={() => onAdjust(step)}>
           +{step}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+const KG_TO_LB = 2.20462;
+const LB_TO_KG = 0.453592;
+const LB_STEP = 5;
+
+function WeightFieldRow({
+  value,
+  step,
+  isLb,
+  onToggleUnit,
+  onChange,
+  onAdjust,
+}: {
+  value: number | null;
+  step: number;
+  isLb: boolean;
+  onToggleUnit: () => void;
+  onChange: (v: number | null) => void;
+  onAdjust: (delta: number) => void;
+}) {
+  const displayValue = isLb
+    ? value != null ? Math.round(value * KG_TO_LB * 10) / 10 : null
+    : value;
+
+  const displayStep = isLb ? LB_STEP : step;
+
+  const handleChange = (v: number | null) => {
+    if (v === null) { onChange(null); return; }
+    onChange(isLb ? Math.round(v * LB_TO_KG * 100) / 100 : v);
+  };
+
+  const handleAdjust = (delta: number) => {
+    if (isLb) {
+      const currentKg = value ?? 0;
+      const currentLb = Math.round(currentKg * KG_TO_LB * 10) / 10;
+      const newLb = Math.max(0, currentLb + delta);
+      onChange(Math.round(newLb * LB_TO_KG * 100) / 100);
+    } else {
+      onAdjust(delta);
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1 w-20 shrink-0">
+        <span className="text-sm text-muted-foreground">무게</span>
+        <button
+          type="button"
+          onClick={onToggleUnit}
+          className="text-xs px-1 py-0.5 rounded border border-muted-foreground/30 text-muted-foreground hover:bg-muted/50 transition-colors leading-none"
+        >
+          {isLb ? "lb" : "kg"}
+        </button>
+      </div>
+      <div className="flex-1 flex items-center justify-end gap-2">
+        <Input
+          type="number"
+          className="h-9 text-center text-sm w-20 shrink-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          value={displayValue ?? ""}
+          onChange={(e) => {
+            const v = e.target.value;
+            handleChange(v === "" ? null : Number(v));
+          }}
+        />
+        <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0" variant="outline" onClick={() => handleAdjust(-displayStep)}>
+          -{displayStep}
+        </Button>
+        <Button size="sm" className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0" variant="outline" onClick={() => handleAdjust(displayStep)}>
+          +{displayStep}
         </Button>
       </div>
     </div>

@@ -100,6 +100,7 @@ export interface WorkoutSet {
   incline: number | null;
   rpe: number | null;
   completed: boolean;
+  weightUnit?: "kg" | "lb";
   created_at: string;
 }
 

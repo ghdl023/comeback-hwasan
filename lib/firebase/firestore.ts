@@ -485,7 +485,7 @@ export async function getWorkoutSetsByUser(userId: string): Promise<WorkoutSet[]
 
 export async function updateWorkoutSet(
   id: string,
-  data: Partial<Pick<WorkoutSet, "weight" | "reps" | "rest_seconds" | "speed" | "duration_seconds" | "incline" | "rpe" | "completed" | "set_number">>
+  data: Partial<Pick<WorkoutSet, "weight" | "reps" | "rest_seconds" | "speed" | "duration_seconds" | "incline" | "rpe" | "completed" | "set_number" | "weightUnit">>
 ): Promise<void> {
   const ref = doc(db, "workout_sets", id);
   await updateDoc(ref, data);
@@ -738,6 +738,21 @@ export async function getCalendarSettings(userId: string): Promise<CalendarSetti
 export async function saveCalendarSettings(userId: string, settings: CalendarSettings): Promise<void> {
   const ref = doc(db, "user_settings", userId);
   await setDoc(ref, settings, { merge: true });
+}
+
+export type WeightUnit = "kg" | "lb";
+
+export async function getWeightUnit(userId: string): Promise<WeightUnit> {
+  const ref = doc(db, "user_settings", userId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return "kg";
+  const data = snap.data();
+  return data.weightUnit === "lb" ? "lb" : "kg";
+}
+
+export async function saveWeightUnit(userId: string, unit: WeightUnit): Promise<void> {
+  const ref = doc(db, "user_settings", userId);
+  await setDoc(ref, { weightUnit: unit }, { merge: true });
 }
 
 export async function getNotes(userId: string): Promise<Note[]> {
