@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuth } from "@/components/auth-provider";
+import { useAuth } from "@/components/auth/auth-provider";
 import { addWorkout, addWorkoutSets } from "@/lib/firebase/firestore";
 import type { Exercise } from "@/lib/types";
 import { MUSCLE_GROUP_LABELS, type MuscleGroup } from "@/lib/types";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { ExerciseSelector } from "@/components/exercise-selector";
+import { ExerciseSelector } from "@/components/workout/exercise-selector";
 import {
   Loader2,
   Plus,

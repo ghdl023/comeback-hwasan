@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuth } from "@/components/auth-provider";
+import { useAuth } from "@/components/auth/auth-provider";
 import {
   getWorkouts,
   getWorkoutSetsByUser,
@@ -45,16 +45,16 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
-import { AppShell } from "@/components/app-shell";
-import { ExerciseSelector, type ExistingDayExercise } from "@/components/exercise-selector";
-import { SetEditor } from "@/components/set-editor";
-import { SortableExerciseList } from "@/components/sortable-exercise-list";
-import { FloatingTimer } from "@/components/floating-timer";
-import { WorkoutHistoryCalendar } from "@/components/workout-history-calendar";
-import { CalendarSettingsModal } from "@/components/calendar-settings-modal";
-import { BodyInfoChart } from "@/components/body-info-chart";
-import { TemplateCreate } from "@/components/template-create";
-import { useRestTimer } from "@/components/rest-timer-context";
+import { AppShell } from "@/components/layout/app-shell";
+import { ExerciseSelector, type ExistingDayExercise } from "@/components/workout/exercise-selector";
+import { SetEditor } from "@/components/workout/set-editor";
+import { SortableExerciseList } from "@/components/workout/sortable-exercise-list";
+import { FloatingTimer } from "@/components/timer/floating-timer";
+import { WorkoutHistoryCalendar } from "@/components/dashboard/workout-history-calendar";
+import { CalendarSettingsModal } from "@/components/dashboard/calendar-settings-modal";
+import { BodyInfoChart } from "@/components/dashboard/body-info-chart";
+import { TemplateCreate } from "@/components/workout/template-create";
+import { useRestTimer } from "@/components/timer/rest-timer-context";
 import {
   Loader2,
   Settings,
@@ -191,6 +191,45 @@ export default function DashboardPage() {
   const prevHistoryRef = useRef(false);
   const prevTemplateRef = useRef(false);
   const isPopStateRef = useRef(false);
+
+  // 알림 클릭으로 세트 에디터 진입 (백그라운드 → 포그라운드 OR 앱 재시작)
+  const pendingSetEditorRef = useRef<{ exerciseId: string; date: string } | null>(null);
+
+  // URL 파라미터 확인 (앱이 완전히 닫혔다가 알림 클릭으로 재시작된 경우)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const exerciseId = params.get("open_exercise");
+    const date = params.get("date");
+    if (exerciseId && date) {
+      pendingSetEditorRef.current = { exerciseId, date };
+      window.history.replaceState({}, "", "/");
+    }
+  }, []);
+
+  // SW 메시지 수신 (앱이 백그라운드에 있다가 알림 클릭으로 포커스된 경우)
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const { exerciseId, date } = (event as CustomEvent).detail as { exerciseId: string; date: string };
+      if (!exerciseId || !date) return;
+      if (!loading) {
+        setSelectedDate(new Date(date));
+        setSetEditExerciseId(exerciseId);
+      } else {
+        pendingSetEditorRef.current = { exerciseId, date };
+      }
+    };
+    window.addEventListener("openSetEditor", handler);
+    return () => window.removeEventListener("openSetEditor", handler);
+  }, [loading]);
+
+  // 데이터 로딩 완료 후 pending 세트 에디터 진입 처리
+  useEffect(() => {
+    if (loading || !pendingSetEditorRef.current) return;
+    const { exerciseId, date } = pendingSetEditorRef.current;
+    pendingSetEditorRef.current = null;
+    setSelectedDate(new Date(date));
+    setSetEditExerciseId(exerciseId);
+  }, [loading]);
 
   useEffect(() => {
     if (isPopStateRef.current) {

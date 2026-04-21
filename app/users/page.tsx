@@ -1,13 +1,13 @@
 "use client";
 
-import { useAuth } from "@/components/auth-provider";
+import { useAuth } from "@/components/auth/auth-provider";
 import { getAllUsers, updateUserActive, createUser } from "@/lib/firebase/firestore";
 import { hashPassword } from "@/lib/password";
 import { DEFAULT_PASSWORD } from "@/lib/types";
 import type { AppUser } from "@/lib/types";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { AppShell } from "@/components/app-shell";
+import { AppShell } from "@/components/layout/app-shell";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Loader2, Users, ArrowLeft, Plus, X } from "lucide-react";

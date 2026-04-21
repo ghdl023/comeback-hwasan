@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { SidePanel } from "@/components/side-panel";
+import { SidePanel } from "@/components/layout/side-panel";
 import { Button } from "@/components/ui/button";
 import { Menu } from "lucide-react";
 

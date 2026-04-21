@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback } from "react";
-import { useRestTimer } from "@/components/rest-timer-context";
+import { useRestTimer } from "@/components/timer/rest-timer-context";
 
 const BUTTON_SIZE = 64;
 

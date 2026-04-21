@@ -17,6 +17,14 @@ const nextConfig: NextConfig = {
   reactStrictMode: false,
   headers: async () => [
     {
+      // Service Worker는 캐싱하면 안 됨
+      source: "/timer-sw.js",
+      headers: [
+        { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+        { key: "Service-Worker-Allowed", value: "/" },
+      ],
+    },
+    {
       source: "/:path*",
       headers: [
         {

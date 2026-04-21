@@ -15,7 +15,7 @@ import {
 import type { ExerciseMemo } from "@/lib/types";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { useRestTimer, type TimerState } from "@/components/rest-timer-context";
+import { useRestTimer, type TimerState } from "@/components/timer/rest-timer-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -38,7 +38,7 @@ import {
   ClipboardList,
   Search,
 } from "lucide-react";
-import { FloatingTimer } from "@/components/floating-timer";
+import { FloatingTimer } from "@/components/timer/floating-timer";
 
 interface DayExerciseInfo {
   exerciseId: string;

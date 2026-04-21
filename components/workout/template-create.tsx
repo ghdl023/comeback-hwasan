@@ -5,7 +5,7 @@ import type { Exercise, TemplateSet, SetFieldType, MuscleGroup } from "@/lib/typ
 import { SET_FIELD_LABELS, DEFAULT_SET_FIELDS, TEMPLATE_COLORS, MUSCLE_GROUP_LABELS } from "@/lib/types";
 import { addWorkoutTemplate, updateWorkoutTemplate } from "@/lib/firebase/firestore";
 import type { WorkoutTemplate } from "@/lib/types";
-import { ExerciseSelector } from "@/components/exercise-selector";
+import { ExerciseSelector } from "@/components/workout/exercise-selector";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";

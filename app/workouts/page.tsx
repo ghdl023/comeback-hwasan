@@ -1,12 +1,12 @@
 "use client";
 
-import { useAuth } from "@/components/auth-provider";
+import { useAuth } from "@/components/auth/auth-provider";
 import { getWorkouts, getWorkoutSetsByUser, deleteWorkout } from "@/lib/firebase/firestore";
 import type { Workout, WorkoutSet } from "@/lib/types";
 import { useEffect, useState, useCallback } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { AppShell } from "@/components/app-shell";
+import { AppShell } from "@/components/layout/app-shell";
 import Link from "next/link";
 import {
   Dumbbell,
