@@ -64,6 +64,7 @@ function showTimerNotification({ exerciseName, exerciseId, date }) {
     body,
     icon: "/icon-192x192.png",
     badge: "/favicon-32x32.png",
+    image: "/images/good.png",
     vibrate: [200, 100, 200, 100, 200],
     tag: "rest-timer",
     renotify: true,
