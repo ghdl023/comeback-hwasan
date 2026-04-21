@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, memo } from "react";
 import type { BodyRecord } from "@/lib/types";
 import { getAllBodyRecords } from "@/lib/firebase/firestore";
 import { Card } from "@/components/ui/card";
@@ -72,7 +72,7 @@ function CustomTooltip({ active, payload, label }: any) {
   );
 }
 
-function MetricChart({
+const MetricChart = memo(function MetricChart({
   records,
   metricKey,
   label,
@@ -114,6 +114,8 @@ function MetricChart({
   const trend = getTrend(chartData);
   const status = getLastPointStatus(metricKey, trend);
   const avg = values.reduce((a, b) => a + b, 0) / values.length;
+  const lineDot = useMemo(() => ({ r: 3, fill: color, stroke: "white", strokeWidth: 1.5 }), [color]);
+  const lineActiveDot = useMemo(() => ({ r: 5, fill: color, stroke: "white", strokeWidth: 2 }), [color]);
 
   return (
     <div data-testid={`chart-${metricKey}`}>
@@ -127,7 +129,7 @@ function MetricChart({
             <img
               src={STATUS_IMAGES[status]}
               alt={status}
-              className="rounded-full object-cover border border-white shadow-sm" style={{ width: 70, height: 70 }}
+              className="rounded-full object-cover border border-white shadow-sm w-[70px] h-[70px]"
             />
           )}
           <span className="text-sm font-bold" style={{ color }}>
@@ -171,8 +173,8 @@ function MetricChart({
               dataKey="value"
               stroke={color}
               strokeWidth={2.5}
-              dot={{ r: 3, fill: color, stroke: "white", strokeWidth: 1.5 }}
-              activeDot={{ r: 5, fill: color, stroke: "white", strokeWidth: 2 }}
+              dot={lineDot}
+              activeDot={lineActiveDot}
               unit={unit}
             />
           </LineChart>
@@ -188,7 +190,7 @@ function MetricChart({
       )}
     </div>
   );
-}
+});
 
 export function BodyInfoChart({ userId, refreshKey }: BodyInfoChartProps) {
   const [records, setRecords] = useState<BodyRecord[]>([]);

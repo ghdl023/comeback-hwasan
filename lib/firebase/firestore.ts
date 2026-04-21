@@ -294,22 +294,13 @@ export async function getExerciseCountsByCategory(
   const snap = await getDocs(q);
   const counts: Record<string, number> = {};
   snap.docs.forEach((d) => {
-    const cat = d.data().category;
+    const data = d.data();
+    const cat = data.category;
     const normalizedCat = (!cat || cat === "system") ? "system" : cat;
-    if (normalizedCat !== "custom") {
-      counts[normalizedCat] = (counts[normalizedCat] || 0) + 1;
-    }
+    // custom은 해당 user의 것만 카운트 (system user_id 제외)
+    if (normalizedCat === "custom" && data.user_id !== userId) return;
+    counts[normalizedCat] = (counts[normalizedCat] || 0) + 1;
   });
-  const customQ = query(
-    collection(db, "exercises"),
-    where("user_id", "==", userId),
-    where("category", "==", "custom"),
-    where("parent_id", "==", null)
-  );
-  const customSnap = await getDocs(customQ);
-  if (customSnap.size > 0) {
-    counts["custom"] = customSnap.size;
-  }
   return counts;
 }
 

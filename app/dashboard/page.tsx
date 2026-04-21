@@ -948,11 +948,10 @@ export default function DashboardPage() {
       (a, b) =>
         new Date(a.performed_at).getTime() - new Date(b.performed_at).getTime(),
     );
-    const dw = sorted.filter((w) =>
-      isSameDay(new Date(w.performed_at), selectedDate),
-    );
-    if (dw.length === 0) return 0;
-    return sorted.indexOf(dw[0]) + 1;
+    const indexMap = new Map(sorted.map((w, i) => [w.id, i + 1]));
+    const dw = sorted.find((w) => isSameDay(new Date(w.performed_at), selectedDate));
+    if (!dw) return 0;
+    return indexMap.get(dw.id) ?? 0;
   }, [selectedDate, workouts]);
 
   const selectedWeekIdx = useMemo(() => {

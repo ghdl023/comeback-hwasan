@@ -390,7 +390,6 @@ export function SetEditor({
     setLocalSets((prev) => {
       const updated = prev.map((p, i) => (i === idx ? { ...p, [field]: value } : p));
       debouncedSave(updated[idx]);
-      syncToParent(updated);
       return updated;
     });
   };
@@ -414,7 +413,6 @@ export function SetEditor({
         return { ...p, [field]: newVal };
       });
       debouncedSave(updated[idx]);
-      syncToParent(updated);
       if (isTimeField && field === "rest_seconds" && isTimerForThisExercise && effectiveRestingSetIdx === idx && effectiveTimerState.mode === "running") {
         adjustTimerDuration(delta);
       }

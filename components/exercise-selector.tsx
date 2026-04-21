@@ -96,9 +96,9 @@ export function ExerciseSelector({
       setNav({ level: "muscle_groups" });
       setSearchQuery("");
       setSelected(initialSelected);
-      loadMuscleGroupCounts();
-      loadCategoryCounts();
-      loadAllExercises();
+      if (Object.keys(muscleGroupCounts).length === 0) loadMuscleGroupCounts();
+      if (Object.keys(categoryCounts).length === 0) loadCategoryCounts();
+      if (allExercises.length === 0) loadAllExercises();
     }
   }, [open, user]);
 
