@@ -5,6 +5,18 @@ import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 
+function LoadingScreen() {
+  return (
+    <div className="flex items-center justify-center min-h-screen relative">
+      <div
+        className="absolute inset-0 bg-cover bg-center"
+        style={{ backgroundImage: "url(/images/background/bg-app-loading.jpg)" }}
+      />
+      <Loader2 className="h-8 w-8 animate-spin text-primary relative z-10" />
+    </div>
+  );
+}
+
 export function AuthGuard({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
@@ -15,21 +27,8 @@ export function AuthGuard({ children }: { children: ReactNode }) {
     }
   }, [user, loading, router]);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
+  if (loading) return <LoadingScreen />;
+  if (!user) return <LoadingScreen />;
 
   return <>{children}</>;
 }

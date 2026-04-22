@@ -108,8 +108,12 @@ export default function LoginPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="flex items-center justify-center min-h-screen relative">
+        <div
+          className="absolute inset-0 bg-cover bg-center"
+          style={{ backgroundImage: "url(/images/background/bg-app-loading.jpg)" }}
+        />
+        <Loader2 className="h-8 w-8 animate-spin text-primary relative z-10" />
       </div>
     );
   }
@@ -119,7 +123,7 @@ export default function LoginPage() {
       <div className="min-h-screen flex items-center justify-center px-4 relative">
         <div
           className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: "url(/images/background/bg-app-loading.jpg)", opacity: 0.15 }}
+          style={{ backgroundImage: "url(/images/background/bg-app-loading.jpg)" }}
         />
         <div className="w-full max-w-xs text-center space-y-8 relative z-10">
           <div className="space-y-4">
@@ -221,7 +225,7 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center px-4 relative">
       <div
         className="absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: "url(/images/background/bg-app-loading.jpg)", opacity: 0.15 }}
+        style={{ backgroundImage: "url(/images/background/bg-app-loading.jpg)" }}
       />
       <div className="w-full max-w-xs text-center space-y-8 relative z-10">
         <div className="space-y-4">

@@ -195,6 +195,22 @@ export async function getChildExercises(
   return results;
 }
 
+// 커스텀 운동 전용: 사용자 본인 운동만 조회 (시스템 운동 제외)
+export async function getCustomChildExercises(
+  userId: string,
+  parentId: string
+): Promise<Exercise[]> {
+  const q = query(
+    collection(db, "exercises"),
+    where("user_id", "==", userId),
+    where("parent_id", "==", parentId)
+  );
+  const snap = await getDocs(q);
+  const results = snap.docs.map((d) => normalizeExercise(serializeDoc<Exercise>(d.id, d.data())));
+  results.sort((a, b) => a.name.localeCompare(b.name));
+  return results;
+}
+
 export async function getExerciseCountsByMuscleGroup(
   userId: string
 ): Promise<Record<string, number>> {
@@ -232,15 +248,50 @@ export async function getExercisesByCategory(
     return results;
   }
   if (category === "custom") {
+    // 사용자의 커스텀 운동 전체 조회 (parent_id 조건 없음)
     const q = query(
       collection(db, "exercises"),
       where("user_id", "==", userId),
-      where("category", "==", "custom"),
-      where("parent_id", "==", null)
+      where("category", "==", "custom")
     );
     const snap = await getDocs(q);
-    const results = snap.docs
-      .map((d) => normalizeExercise(serializeDoc<Exercise>(d.id, d.data())));
+    const all = snap.docs.map((d) => normalizeExercise(serializeDoc<Exercise>(d.id, d.data())));
+
+    const ownIds = new Set(all.map((e) => e.id));
+
+    // 자식 개수 집계 (parent_id 기준)
+    const childCounts: Record<string, number> = {};
+    all.forEach((e) => {
+      if (e.parent_id) {
+        childCounts[e.parent_id] = (childCounts[e.parent_id] || 0) + 1;
+      }
+    });
+
+    // 정상 커스텀 parent: parent_id == null이고, 자식이 1개 이상인 것만
+    const properParents = all.filter(
+      (e) => e.parent_id === null && (childCounts[e.id] || 0) > 0
+    );
+
+    // 고아 자식: parent_id가 사용자 커스텀 목록에 없는 경우 (시스템 운동이 parent인 경우)
+    const orphanedChildren = all.filter(
+      (e) => e.parent_id !== null && !ownIds.has(e.parent_id)
+    );
+
+    // 고아 자식들의 시스템 parent 운동 개별 조회
+    const systemParentIds = [...new Set(orphanedChildren.map((e) => e.parent_id!))];
+    const systemParents: Exercise[] = [];
+    for (const pid of systemParentIds) {
+      try {
+        const pSnap = await getDoc(doc(db, "exercises", pid));
+        if (pSnap.exists()) {
+          systemParents.push(normalizeExercise(serializeDoc<Exercise>(pSnap.id, pSnap.data())));
+        }
+      } catch {
+        // 시스템 parent 조회 실패 시 무시
+      }
+    }
+
+    const results = [...properParents, ...systemParents];
     results.sort((a, b) => a.name.localeCompare(b.name));
     return results;
   }
@@ -302,6 +353,24 @@ export async function getExerciseCountsByCategory(
     counts[normalizedCat] = (counts[normalizedCat] || 0) + 1;
   });
   return counts;
+}
+
+// 커스텀 운동 추가 시 사용자 본인의 커스텀 parent만 검색 (시스템 운동 제외)
+export async function findCustomParentByName(
+  userId: string,
+  name: string
+): Promise<Exercise | null> {
+  const q = query(
+    collection(db, "exercises"),
+    where("user_id", "==", userId),
+    where("category", "==", "custom"),
+    where("parent_id", "==", null)
+  );
+  const snap = await getDocs(q);
+  if (snap.empty) return null;
+  const matched = snap.docs.find((d) => d.data().name === name);
+  if (!matched) return null;
+  return normalizeExercise(serializeDoc<Exercise>(matched.id, matched.data()));
 }
 
 export async function findParentExerciseByName(

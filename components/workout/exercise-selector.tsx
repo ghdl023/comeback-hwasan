@@ -7,12 +7,13 @@ import {
   getExercisesByMuscleGroup,
   getExercisesByCategory,
   getChildExercises,
+  getCustomChildExercises,
   getExerciseCountsByMuscleGroup,
   getExerciseCountsByCategory,
   addExercise,
   updateExercise,
   deleteExercise,
-  findParentExerciseByName,
+  findCustomParentByName,
 } from "@/lib/firebase/firestore";
 import type { Exercise, MuscleGroup, ExerciseCategory, SetFieldType } from "@/lib/types";
 import {
@@ -145,11 +146,14 @@ export function ExerciseSelector({
     }
   };
 
-  const loadChildExercises = async (parent: Exercise) => {
+  const loadChildExercises = async (parent: Exercise, isCustom = false) => {
     if (!user) return;
     setLoading(true);
     try {
-      const data = await getChildExercises(user.uid, parent.id);
+      // 커스텀 컨텍스트에서는 사용자 본인 운동만 조회 (시스템 운동 혼입 방지)
+      const data = isCustom
+        ? await getCustomChildExercises(user.uid, parent.id)
+        : await getChildExercises(user.uid, parent.id);
       setExercises(data);
     } catch {
       setExercises([]);
@@ -403,7 +407,7 @@ export function ExerciseSelector({
             }}
             onClickExercise={(ex) => {
               setNav({ level: "sub_exercises", category: "custom" as ExerciseCategory, parentExercise: ex });
-              loadChildExercises(ex);
+              loadChildExercises(ex, true);
             }}
             showChevron={true}
           />
@@ -418,13 +422,16 @@ export function ExerciseSelector({
               if (!confirm(`"${ex.name}" 운동을 삭제하시겠습니까?`)) return;
               await deleteExercise(ex.id);
               if (nav.parentExercise && user) {
-                const remaining = await getChildExercises(user.uid, nav.parentExercise.id);
+                const remaining = await getCustomChildExercises(user.uid, nav.parentExercise.id);
                 if (remaining.length === 0) {
-                  await deleteExercise(nav.parentExercise.id);
+                  // 커스텀 parent인 경우에만 parent도 삭제 (시스템 운동은 삭제하면 안 됨)
+                  if (nav.parentExercise.user_id === user.uid) {
+                    await deleteExercise(nav.parentExercise.id);
+                  }
                   setNav({ level: "exercises", category: "custom" as ExerciseCategory });
                   loadExercisesForCategory("custom" as ExerciseCategory);
                 } else {
-                  loadChildExercises(nav.parentExercise);
+                  loadChildExercises(nav.parentExercise, true);
                 }
               }
               loadMuscleGroupCounts();
@@ -676,7 +683,8 @@ function AddCustomExerciseView({
       const mgValue = muscleGroup || null;
 
       let parentId: string | null = null;
-      const existingParent = await findParentExerciseByName(userId, trimmedParent, mgValue);
+      // 사용자 본인의 커스텀 운동에서만 기존 parent 검색 (시스템 운동과 이름이 겹쳐도 영향 없음)
+      const existingParent = await findCustomParentByName(userId, trimmedParent);
       if (existingParent) {
         parentId = existingParent.id;
       } else {

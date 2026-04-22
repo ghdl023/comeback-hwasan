@@ -20,8 +20,12 @@ export default function RootPage() {
   }, [user, loading, router]);
 
   return (
-    <div className="flex items-center justify-center min-h-screen">
-      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+    <div className="flex items-center justify-center min-h-screen relative">
+      <div
+        className="absolute inset-0 bg-cover bg-center"
+        style={{ backgroundImage: "url(/images/background/bg-app-loading.jpg)" }}
+      />
+      <Loader2 className="h-8 w-8 animate-spin text-primary relative z-10" />
     </div>
   );
 }

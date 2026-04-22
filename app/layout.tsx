@@ -20,6 +20,20 @@ export default function RootLayout({
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#000000" />
+        {/* 배경 이미지 preload - 최우선 로드 */}
+        <link
+          rel="preload"
+          href="/images/background/bg-app-loading.jpg"
+          as="image"
+          // @ts-ignore
+          fetchpriority="high"
+        />
+        {/* 다크모드 깜빡임 방지: JS 로드 전에 theme 클래스 즉시 적용 */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem('theme');if(t==='dark'||(t===null&&matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark')}}catch(e){}`,
+          }}
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"
