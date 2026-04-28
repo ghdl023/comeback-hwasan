@@ -30,7 +30,7 @@ export function RpeFieldRow({ value, onChange }: RpeFieldRowProps) {
         />
         <Button
           size="sm"
-          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0"
+          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-white hover:bg-blue-600 border-0 px-0"
           variant="outline"
           onClick={() => onChange(Math.max(1, (value ?? 5) - 0.5))}
         >
@@ -38,7 +38,7 @@ export function RpeFieldRow({ value, onChange }: RpeFieldRowProps) {
         </Button>
         <Button
           size="sm"
-          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0"
+          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-white hover:bg-blue-600 border-0 px-0"
           variant="outline"
           onClick={() => onChange(Math.min(10, (value ?? 5) + 0.5))}
         >

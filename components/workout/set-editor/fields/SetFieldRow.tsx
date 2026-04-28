@@ -27,7 +27,7 @@ export function SetFieldRow({ label, value, step, onChange, onAdjust }: SetField
         />
         <Button
           size="sm"
-          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0"
+          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-white hover:bg-blue-600 border-0 px-0"
           variant="outline"
           onClick={() => onAdjust(-step)}
         >
@@ -35,7 +35,7 @@ export function SetFieldRow({ label, value, step, onChange, onAdjust }: SetField
         </Button>
         <Button
           size="sm"
-          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0"
+          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-white hover:bg-blue-600 border-0 px-0"
           variant="outline"
           onClick={() => onAdjust(step)}
         >

@@ -60,7 +60,7 @@ export function WeightFieldRow({ value, step, isLb, onToggleUnit, onChange, onAd
         />
         <Button
           size="sm"
-          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0"
+          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-white hover:bg-blue-600 border-0 px-0"
           variant="outline"
           onClick={() => handleAdjust(-displayStep)}
         >
@@ -68,7 +68,7 @@ export function WeightFieldRow({ value, step, isLb, onToggleUnit, onChange, onAd
         </Button>
         <Button
           size="sm"
-          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0"
+          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-white hover:bg-blue-600 border-0 px-0"
           variant="outline"
           onClick={() => handleAdjust(displayStep)}
         >

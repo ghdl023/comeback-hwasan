@@ -31,7 +31,7 @@ export function RestFieldRow({ label = "휴식", value, step = 30, onChange, onA
         />
         <Button
           size="sm"
-          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0"
+          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-white hover:bg-blue-600 border-0 px-0"
           variant="outline"
           onClick={() => onAdjust(-step)}
         >
@@ -39,7 +39,7 @@ export function RestFieldRow({ label = "휴식", value, step = 30, onChange, onA
         </Button>
         <Button
           size="sm"
-          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-black hover:bg-blue-600 border-0 px-0"
+          className="h-9 w-12 shrink-0 text-sm font-medium bg-blue-500 text-white hover:bg-blue-600 border-0 px-0"
           variant="outline"
           onClick={() => onAdjust(step)}
         >
