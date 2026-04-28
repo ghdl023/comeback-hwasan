@@ -11,7 +11,10 @@ import {
   updateWorkoutSet,
   deleteWorkoutSet,
   addSingleWorkoutSet,
+  getExerciseStats,
+  updateExerciseStats,
 } from "@/lib/firebase/firestore";
+import type { ExerciseStats } from "@/lib/types";
 import { useRestTimer, type TimerState } from "@/components/timer/rest-timer-context";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +37,7 @@ import { TimerPanel } from "./TimerPanel";
 import { BulkEditPopup } from "./BulkEditPopup";
 import { ExerciseMemoScreen } from "./ExerciseMemoScreen";
 import { ExerciseListPopup } from "./ExerciseListPopup";
+import { StatsPanel } from "./StatsPanel";
 
 interface SetEditorProps {
   exerciseId: string;
@@ -68,7 +72,11 @@ export function SetEditor({
   const [exerciseListOpen, setExerciseListOpen] = useState(false);
   const [exerciseMemoOpen, setExerciseMemoOpen] = useState(false);
   const [confirmResetIdx, setConfirmResetIdx] = useState<number | null>(null);
+  const [exerciseStats, setExerciseStats] = useState<ExerciseStats | null>(null);
   const saveTimers = useRef<Record<string, NodeJS.Timeout>>({});
+  const statsTimer = useRef<NodeJS.Timeout | null>(null);
+  const exerciseStatsRef = useRef<ExerciseStats | null>(null);
+  exerciseStatsRef.current = exerciseStats;
 
   const {
     timerState,
@@ -135,6 +143,29 @@ export function SetEditor({
       }));
     setLocalSets(mapped);
   }, [setsKey, exerciseId]);
+
+  // 운동 통계 캐시 문서 최초 로드
+  useEffect(() => {
+    getExerciseStats(userId, exerciseId)
+      .then(setExerciseStats)
+      .catch((err) => console.error("getExerciseStats error:", err));
+  }, [userId, exerciseId]);
+
+  // 세트 변경 시 통계 debounce 업데이트 (2초)
+  useEffect(() => {
+    if (localSets.length === 0) return;
+    if (statsTimer.current) clearTimeout(statsTimer.current);
+    statsTimer.current = setTimeout(() => {
+      updateExerciseStats(userId, exerciseId, date, localSets, exerciseStatsRef.current)
+        .then(() => getExerciseStats(userId, exerciseId))
+        .then((updated) => { if (updated) setExerciseStats(updated); })
+        .catch((err) => console.error("updateExerciseStats error:", err));
+    }, 2000);
+    return () => {
+      if (statsTimer.current) clearTimeout(statsTimer.current);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localSets]);
 
   const localSetsRef = useRef(localSets);
   localSetsRef.current = localSets;
@@ -517,6 +548,9 @@ export function SetEditor({
               {MUSCLE_GROUP_LABELS[exercise.muscle_group as MuscleGroup] || exercise.muscle_group}
             </Badge>
           )}
+          
+          {/* 요약 통계 */}
+          <StatsPanel localSets={localSets} date={date} stats={exerciseStats} />
         </div>
 
         {/* 세트 목록 */}

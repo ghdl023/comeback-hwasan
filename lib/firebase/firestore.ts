@@ -17,7 +17,7 @@ import {
   type DocumentData,
 } from "firebase/firestore";
 import { db } from "./config";
-import type { AppUser, Exercise, SetFieldType, Workout, WorkoutSet } from "@/lib/types";
+import type { AppUser, Exercise, ExerciseSessionStats, ExerciseStats, LocalSet, SetFieldType, Workout, WorkoutSet } from "@/lib/types";
 import { DEFAULT_SET_FIELDS } from "@/lib/types";
 
 function serializeDoc<T>(id: string, data: DocumentData): T {
@@ -918,6 +918,95 @@ export async function updateWorkoutTemplate(
 
 export async function deleteWorkoutTemplate(id: string): Promise<void> {
   await deleteDoc(doc(db, "workout_templates", id));
+}
+
+// ─── Exercise Stats ───────────────────────────────────────────────────────────
+
+/** 운동별 통계 캐시 문서를 가져옴. exercise_stats/{userId}_{exerciseId} */
+export async function getExerciseStats(
+  userId: string,
+  exerciseId: string
+): Promise<ExerciseStats | null> {
+  const ref = doc(db, "exercise_stats", `${userId}_${exerciseId}`);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return null;
+  return snap.data() as ExerciseStats;
+}
+
+/**
+ * 세트 변경 시 exercise_stats 문서를 갱신한다.
+ * - best_* 필드는 감소하지 않고 최댓값만 유지
+ * - recent_sessions 배열에 현재 날짜 세션을 upsert (최신순 최대 5개)
+ */
+export async function updateExerciseStats(
+  userId: string,
+  exerciseId: string,
+  date: string,
+  sets: LocalSet[],
+  currentStats: ExerciseStats | null
+): Promise<void> {
+  // 무게/횟수가 있는 세트만 집계 대상
+  const validSets = sets.filter(
+    (s) => s.weight !== null && s.weight > 0 && s.reps !== null && s.reps > 0
+  );
+  if (validSets.length === 0) return;
+
+  // 현재 세션 집계
+  const sessionMaxWeightSet = validSets.reduce((max, s) =>
+    (s.weight ?? 0) > (max.weight ?? 0) ? s : max
+  );
+  const sessionMaxWeight = sessionMaxWeightSet.weight ?? 0;
+  const sessionMaxWeightReps = sessionMaxWeightSet.reps ?? 0;
+  const sessionVolume = sets.reduce(
+    (sum, s) => sum + (s.weight ?? 0) * (s.reps ?? 0),
+    0
+  );
+  const sessionMax1RM = validSets.reduce((max, s) => {
+    const w = s.weight!;
+    const r = s.reps!;
+    const est = r === 1 ? w : Math.round(w * (1 + r / 30) * 10) / 10;
+    return est > max ? est : max;
+  }, 0);
+
+  // 역대 최고 갱신 (감소 금지)
+  const prevBestWeight = currentStats?.best_weight ?? 0;
+  const newBestWeight = Math.max(sessionMaxWeight, prevBestWeight);
+  const newBestWeightReps =
+    sessionMaxWeight > prevBestWeight
+      ? sessionMaxWeightReps
+      : currentStats?.best_weight_reps ?? 0;
+  const newBest1RM = Math.max(sessionMax1RM, currentStats?.best_1rm ?? 0);
+  const newBestVolume = Math.max(sessionVolume, currentStats?.best_volume ?? 0);
+
+  // recent_sessions 갱신 (현재 날짜 upsert, 최대 5개 유지)
+  const prevSessions = (currentStats?.recent_sessions ?? [])
+    .filter((s) => s.date !== date)
+    .slice(0, 4);
+  const currentSession: ExerciseSessionStats = {
+    date,
+    max_weight: sessionMaxWeight,
+    max_weight_reps: sessionMaxWeightReps,
+    volume: sessionVolume,
+    max_1rm: sessionMax1RM,
+  };
+  const recentSessions = [currentSession, ...prevSessions].sort((a, b) =>
+    b.date.localeCompare(a.date)
+  );
+
+  await setDoc(
+    doc(db, "exercise_stats", `${userId}_${exerciseId}`),
+    {
+      user_id: userId,
+      exercise_id: exerciseId,
+      best_weight: newBestWeight,
+      best_weight_reps: newBestWeightReps,
+      best_1rm: newBest1RM,
+      best_volume: newBestVolume,
+      recent_sessions: recentSessions,
+      updated_at: new Date().toISOString(),
+    },
+    { merge: true }
+  );
 }
 
 export async function unlinkWorkoutsByTemplateId(

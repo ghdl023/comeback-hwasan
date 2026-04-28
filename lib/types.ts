@@ -301,6 +301,28 @@ export function getQuoteIconSrc(iconId: string): string {
   return found ? found.src : "/images/청명.png";
 }
 
+// ─── Exercise Stats (캐시 문서) ───────────────────────────────────────────────
+
+export interface ExerciseSessionStats {
+  date: string;
+  max_weight: number;
+  max_weight_reps: number;
+  volume: number;
+  max_1rm: number;
+}
+
+export interface ExerciseStats {
+  user_id: string;
+  exercise_id: string;
+  best_weight: number;
+  best_weight_reps: number;
+  best_1rm: number;
+  best_volume: number;
+  /** 최근 세션 요약 (최신순, 최대 5개) */
+  recent_sessions: ExerciseSessionStats[];
+  updated_at: string;
+}
+
 // ─── Set Editor ──────────────────────────────────────────────────────────────
 
 export interface DayExerciseInfo {
