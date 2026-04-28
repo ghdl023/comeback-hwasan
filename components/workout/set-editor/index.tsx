@@ -548,7 +548,7 @@ export function SetEditor({
               {MUSCLE_GROUP_LABELS[exercise.muscle_group as MuscleGroup] || exercise.muscle_group}
             </Badge>
           )}
-          
+
           {/* 요약 통계 */}
           <StatsPanel localSets={localSets} date={date} stats={exerciseStats} />
         </div>

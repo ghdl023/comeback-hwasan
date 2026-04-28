@@ -1,3 +1,5 @@
+import type { MutableRefObject } from "react";
+
 export type UserRole = "user" | "super_admin";
 
 export type FeatureRequestStatus = "접수" | "개선완료";
@@ -358,4 +360,77 @@ export interface SetEditorProps {
   onSetsChanged: (updatedSets: WorkoutSet[]) => void;
   dayExercises?: DayExerciseInfo[];
   onSwitchExercise?: (exerciseId: string) => void;
+}
+
+export interface ExistingDayExercise {
+  exercise: Exercise;
+  completed: boolean;
+}
+
+export type ViewLevel =
+  | "muscle_groups"
+  | "exercises"
+  | "sub_exercises"
+  | "add_custom"
+  | "edit_custom";
+
+export interface NavigationState {
+  level: ViewLevel;
+  muscleGroup?: MuscleGroup;
+  category?: ExerciseCategory;
+  parentExercise?: Exercise;
+  editExercise?: Exercise;
+}
+
+export interface ExerciseSelectorProps {
+  open: boolean;
+  onClose: () => void;
+  onSelect: (exercises: Exercise[]) => void;
+  onAddExercise?: () => void;
+  initialSelected?: Exercise[];
+  existingDayExercises?: ExistingDayExercise[];
+  onBackRef?: MutableRefObject<(() => boolean) | null>;
+}
+
+export const ALL_SET_FIELDS: SetFieldType[] = [
+  "weight",
+  "reps",
+  "rest_seconds",
+  "speed",
+  "duration_seconds",
+  "incline",
+  "rpe",
+];
+
+export interface TemplateExercise {
+  exercise_id: string;
+  order: number;
+  sets: LocalTemplateSet[];
+}
+
+export interface LocalTemplateSet {
+  localId: string;
+  set_number: number;
+  weight: number | null;
+  reps: number | null;
+  rest_seconds: number | null;
+  speed: number | null;
+  duration_seconds: number | null;
+  incline: number | null;
+  rpe: number | null;
+}
+
+export interface TemplateCreateProps {
+  userId: string;
+  exercises: Exercise[];
+  currentSets: { exercise_id: string; sets: TemplateSet[] }[];
+  onClose: () => void;
+  onCreated: (template: WorkoutTemplate) => void;
+  onDelete?: (templateId: string) => void;
+  editTemplate?: WorkoutTemplate | null;
+}
+
+let _localIdCounter = 0;
+export function genLocalId() {
+  return `tset_${++_localIdCounter}_${Date.now()}`;
 }
