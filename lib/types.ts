@@ -300,3 +300,40 @@ export function getQuoteIconSrc(iconId: string): string {
   const found = QUOTE_ICON_OPTIONS.find((o) => o.id === iconId);
   return found ? found.src : "/images/청명.png";
 }
+
+// ─── Set Editor ──────────────────────────────────────────────────────────────
+
+export interface DayExerciseInfo {
+  exerciseId: string;
+  name: string;
+}
+
+export interface LocalSet {
+  id: string;
+  set_number: number;
+  weight: number | null;
+  reps: number | null;
+  rest_seconds: number | null;
+  speed: number | null;
+  duration_seconds: number | null;
+  incline: number | null;
+  rpe: number | null;
+  completed: boolean;
+  weightUnit: "kg" | "lb";
+  workout_id: string;
+  exercise_id: string;
+  isNew?: boolean;
+}
+
+export interface SetEditorProps {
+  exerciseId: string;
+  exercise: Exercise | undefined;
+  sets: WorkoutSet[];
+  date: string;
+  workoutId: string;
+  userId: string;
+  onClose: () => void;
+  onSetsChanged: (updatedSets: WorkoutSet[]) => void;
+  dayExercises?: DayExerciseInfo[];
+  onSwitchExercise?: (exerciseId: string) => void;
+}
