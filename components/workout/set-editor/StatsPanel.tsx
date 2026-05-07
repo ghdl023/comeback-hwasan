@@ -16,14 +16,18 @@ function calc1RM(weight: number, reps: number): number {
   return Math.round(weight * (1 + reps / 30) * 10) / 10;
 }
 
+function fmt1dp(v: number): string {
+  return Number.isInteger(v) ? `${v}` : v.toFixed(1);
+}
+
 function fmtWeight(v: number | null | undefined): string {
   if (v === null || v === undefined || v === 0) return "-";
-  return `${v}kg`;
+  return `${fmt1dp(v)}kg`;
 }
 
 function fmtWR(w: number | null | undefined, r: number | null | undefined): string {
   if (!w || !r) return "-";
-  return `${w}kg × ${r}회`;
+  return `${fmt1dp(w)}kg × ${r}회`;
 }
 
 export function StatsPanel({ localSets, date, stats }: StatsPanelProps) {
@@ -99,16 +103,16 @@ export function StatsPanel({ localSets, date, stats }: StatsPanelProps) {
           <span className="text-[10px] font-medium">최대 1RM</span>
         </div>
         <p className="text-sm font-bold leading-tight">
-          {current?.max1RM ? `${current.max1RM}kg` : "-"}
+          {current?.max1RM ? `${fmt1dp(current.max1RM)}kg` : "-"}
         </p>
         <div className="space-y-0.5">
           <p className="text-[10px] text-muted-foreground leading-tight">
             <span className="text-muted-foreground/60">이전</span>{" "}
-            {prev?.max_1rm ? `${prev.max_1rm}kg` : "-"}
+            {prev?.max_1rm ? `${fmt1dp(prev.max_1rm)}kg` : "-"}
           </p>
           <p className="text-[10px] text-muted-foreground leading-tight">
             <span className="text-muted-foreground/60">최고</span>{" "}
-            {best?.max1RM ? `${best.max1RM}kg` : "-"}
+            {best?.max1RM ? `${fmt1dp(best.max1RM)}kg` : "-"}
           </p>
         </div>
       </div>
