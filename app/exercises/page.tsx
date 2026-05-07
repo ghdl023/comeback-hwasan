@@ -334,7 +334,12 @@ export default function ExercisesPage() {
 
   return (
     <AppShell
-      headerCenter={<span className="text-sm font-semibold">운동목록</span>}
+      headerLeft={
+        <div className="flex items-center gap-1.5">
+          <ListChecks className="h-4.5 w-4.5 text-primary" />
+          <span className="text-sm font-bold">운동 목록</span>
+        </div>
+      }
     >
     <div className="mx-auto max-w-lg md:max-w-4xl px-4 py-4 md:py-8 space-y-4 md:space-y-6 pb-8 overflow-y-auto flex-1">
       <div className="flex items-center justify-between gap-3">

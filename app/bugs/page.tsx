@@ -9,7 +9,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Bug, ArrowLeft, X } from "lucide-react";
+import { Loader2, Bug, X } from "lucide-react";
 
 export default function BugsPage() {
   const { user, appUser } = useAuth();
@@ -73,15 +73,15 @@ export default function BugsPage() {
   if (!user) return null;
 
   return (
-    <AppShell>
-      <div className="flex flex-col h-[100dvh] bg-background">
-        <div className="flex items-center gap-3 px-4 py-2.5 border-b shrink-0">
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => router.push("/dashboard")} data-testid="button-bugs-back">
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <h1 className="text-base font-bold">버그 제보</h1>
+    <AppShell
+      headerLeft={
+        <div className="flex items-center gap-1.5">
+          <Bug className="h-4.5 w-4.5 text-primary" />
+          <span className="text-sm font-bold">버그 제보</span>
         </div>
-
+      }
+    >
+      <div className="flex flex-col flex-1 overflow-hidden bg-background">
         <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 scrollbar-hide">
           {loading ? (
             <div className="flex items-center justify-center py-20">

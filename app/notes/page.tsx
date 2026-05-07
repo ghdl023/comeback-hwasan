@@ -2,9 +2,9 @@
 
 import { useAuth } from "@/components/auth/auth-provider";
 import { getNotes, addNote, updateNote, deleteNote } from "@/lib/firebase/firestore";
-import type { Note } from "@/lib/types";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import type { Note, MemoBgColorKey } from "@/lib/types";
+import { MEMO_BG_COLORS } from "@/lib/types";
+import { useEffect, useState, useMemo } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,27 +15,27 @@ import {
   Plus,
   ArrowLeft,
   StickyNote,
-  Trash2,
   Search,
+  Star,
+  Trash2,
 } from "lucide-react";
-
-type ViewMode = "list" | "create" | "edit";
 
 export default function NotesPage() {
   const { user } = useAuth();
-  const router = useRouter();
 
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<ViewMode>("list");
+  const [viewMode, setViewMode] = useState<"list" | "create" | "edit">("list");
   const [editingNote, setEditingNote] = useState<Note | null>(null);
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [editBgColor, setEditBgColor] = useState<MemoBgColorKey>("default");
   const [saving, setSaving] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [filterStarred, setFilterStarred] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,32 +47,8 @@ export default function NotesPage() {
       .finally(() => setLoading(false));
   }, [user]);
 
-  const handleCreate = async () => {
-    if (!editingNote) return;
-    setSaving(true);
-    try {
-      const now = new Date().toISOString();
-      await updateNote(editingNote.id, {
-        title: title.trim() || "제목 없음",
-        content: content.trim(),
-        updated_at: now,
-      });
-      setNotes((prev) =>
-        prev.map((n) =>
-          n.id === editingNote.id
-            ? { ...n, title: title.trim() || "제목 없음", content: content.trim(), updated_at: now }
-            : n
-        )
-      );
-      handleClose();
-    } catch (err) {
-      console.error("Note create error:", err);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleUpdate = async () => {
+  // ── 저장 핸들러 (create / edit 공통) ────────────────────────────────────────
+  const handleSave = async () => {
     if (!editingNote || !content.trim()) return;
     setSaving(true);
     try {
@@ -80,18 +56,19 @@ export default function NotesPage() {
       await updateNote(editingNote.id, {
         title: title.trim() || "제목 없음",
         content: content.trim(),
+        bg_color: editBgColor,
         updated_at: now,
       });
       setNotes((prev) =>
         prev.map((n) =>
           n.id === editingNote.id
-            ? { ...n, title: title.trim() || "제목 없음", content: content.trim(), updated_at: now }
+            ? { ...n, title: title.trim() || "제목 없음", content: content.trim(), bg_color: editBgColor, updated_at: now }
             : n
         )
       );
       handleClose();
     } catch (err) {
-      console.error("Note update error:", err);
+      console.error("Note save error:", err);
     } finally {
       setSaving(false);
     }
@@ -115,6 +92,7 @@ export default function NotesPage() {
     setEditingNote(note);
     setTitle(note.title === "제목 없음" ? "" : note.title);
     setContent(note.content);
+    setEditBgColor(note.bg_color ?? "default");
     setViewMode("edit");
   };
 
@@ -127,6 +105,8 @@ export default function NotesPage() {
         user_id: user.uid,
         title: "제목 없음",
         content: "",
+        is_starred: false,
+        bg_color: "default",
         created_at: now,
         updated_at: now,
       });
@@ -134,9 +114,10 @@ export default function NotesPage() {
       setEditingNote(newNote);
       setTitle("");
       setContent("");
+      setEditBgColor("default");
       setViewMode("create");
     } catch (err) {
-      console.error("Note create on open error:", err);
+      console.error("Note create error:", err);
     } finally {
       setSaving(false);
     }
@@ -147,33 +128,49 @@ export default function NotesPage() {
     setEditingNote(null);
     setTitle("");
     setContent("");
+    setEditBgColor("default");
   };
 
-  const filteredNotes = searchQuery.trim()
-    ? notes.filter(
+  // ── 즐겨찾기 토글 ────────────────────────────────────────────────────────────
+  const handleToggleStar = async (note: Note, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const next = !note.is_starred;
+    setNotes((prev) => prev.map((n) => (n.id === note.id ? { ...n, is_starred: next } : n)));
+    try {
+      await updateNote(note.id, { is_starred: next });
+    } catch (err) {
+      console.error("Toggle star error:", err);
+      setNotes((prev) => prev.map((n) => (n.id === note.id ? { ...n, is_starred: !next } : n)));
+    }
+  };
+
+  // ── 필터링 ───────────────────────────────────────────────────────────────────
+  const filteredNotes = useMemo(() => {
+    let list = filterStarred ? notes.filter((n) => n.is_starred) : notes;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(
         (n) =>
-          n.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          n.content.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-    : notes;
+          n.title.toLowerCase().includes(q) ||
+          n.content.toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [notes, filterStarred, searchQuery]);
 
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    const h = String(d.getHours()).padStart(2, "0");
-    const min = String(d.getMinutes()).padStart(2, "0");
-    return `${y}.${m}.${day} ${h}:${min}`;
+    return `${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
   };
 
   if (!user) return null;
 
+  // ── 편집 / 추가 화면 ─────────────────────────────────────────────────────────
   if (viewMode === "create" || viewMode === "edit") {
     const isEditing = viewMode === "edit";
     return (
-      <div className="flex flex-col h-[100dvh] bg-background">
-        <div className="flex items-center gap-3 px-4 py-2.5 border-b shrink-0 safe-area-top pt-8">
+      <div className="fixed inset-0 z-[60] bg-background flex flex-col">
+        <div className="flex items-center gap-3 px-4 py-2.5 border-b shrink-0">
           <Button
             variant="ghost"
             size="icon"
@@ -201,9 +198,44 @@ export default function NotesPage() {
             value={content}
             onChange={(e) => setContent(e.target.value)}
             className="flex-1 resize-none text-sm scrollbar-hide"
-            style={{ maxHeight: "70vh" }}
+            style={{ maxHeight: "60vh" }}
             data-testid="textarea-note-content"
           />
+        </div>
+
+        {/* 배경색 선택 */}
+        <div className="px-4 py-3 border-t shrink-0">
+          <p className="text-[11px] text-muted-foreground mb-2">배경색</p>
+          <div className="flex items-center gap-2.5">
+            {MEMO_BG_COLORS.map(({ key, label, value }) => (
+              <button
+                key={key}
+                title={label}
+                onClick={() => setEditBgColor(key as MemoBgColorKey)}
+                className="relative flex items-center justify-center"
+                data-testid={`button-note-bg-${key}`}
+              >
+                <span
+                  className="block w-7 h-7 rounded-full border-2 transition-all"
+                  style={{
+                    background: value || "transparent",
+                    borderColor:
+                      editBgColor === key ? "hsl(var(--primary))" : "hsl(var(--border))",
+                    ...(key === "default" && {
+                      backgroundImage:
+                        "linear-gradient(135deg, #e5e7eb 25%, transparent 25%), linear-gradient(225deg, #e5e7eb 25%, transparent 25%), linear-gradient(45deg, #e5e7eb 25%, transparent 25%), linear-gradient(315deg, #e5e7eb 25%, #fff 25%)",
+                      backgroundSize: "8px 8px",
+                    }),
+                  }}
+                />
+                {editBgColor === key && (
+                  <span className="absolute inset-0 flex items-center justify-center">
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="flex items-center justify-end px-4 py-3 border-t shrink-0 safe-area-bottom">
@@ -211,7 +243,7 @@ export default function NotesPage() {
             size="sm"
             className="h-9 px-5"
             disabled={!content.trim() || saving}
-            onClick={isEditing ? handleUpdate : handleCreate}
+            onClick={handleSave}
             data-testid="button-note-submit"
           >
             {saving ? (
@@ -227,13 +259,32 @@ export default function NotesPage() {
     );
   }
 
+  // ── 목록 화면 ─────────────────────────────────────────────────────────────────
   return (
     <AppShell
-      headerCenter={
-        <span className="text-sm font-bold">노트</span>
+      headerLeft={
+        <div className="flex items-center gap-1.5">
+          <StickyNote className="h-4.5 w-4.5 text-primary" />
+          <span className="text-sm font-bold">노트</span>
+        </div>
       }
       headerRight={
         <div className="flex items-center gap-1">
+          {/* 즐겨찾기 필터 */}
+          <button
+            onClick={() => setFilterStarred((v) => !v)}
+            className="h-8 w-8 flex items-center justify-center rounded-md hover:bg-muted/50 transition-colors"
+            data-testid="button-filter-starred"
+          >
+            <Star
+              className="h-4 w-4 transition-colors"
+              style={{
+                fill: filterStarred ? "#facc15" : "none",
+                color: filterStarred ? "#facc15" : "hsl(var(--muted-foreground))",
+              }}
+            />
+          </button>
+          {/* 검색 */}
           <Button
             variant="ghost"
             size="icon"
@@ -241,7 +292,7 @@ export default function NotesPage() {
             onClick={() => setSearchOpen(!searchOpen)}
             data-testid="button-note-search-toggle"
           >
-            <Search className="h-4.5 w-4.5" />
+            <Search className="h-4 w-4" />
           </Button>
         </div>
       }
@@ -267,57 +318,81 @@ export default function NotesPage() {
             <Card className="p-8 text-center space-y-2">
               <StickyNote className="h-8 w-8 text-muted-foreground mx-auto" />
               <p className="text-sm text-muted-foreground">
-                {searchQuery ? "검색 결과가 없습니다" : "노트가 없습니다"}
+                {searchQuery ? "검색 결과가 없습니다" : filterStarred ? "즐겨찾기한 노트가 없습니다" : "노트가 없습니다"}
               </p>
             </Card>
           ) : (
-            <div className="space-y-2">
-              {filteredNotes.map((note) => (
-                <Card
-                  key={note.id}
-                  className="p-3 cursor-pointer active:bg-muted/30 transition-colors"
-                  onClick={() => handleOpenEdit(note)}
-                  data-testid={`card-note-${note.id}`}
-                >
-                  <p className="text-sm font-medium truncate">
-                    {note.title}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-1 line-clamp-2 whitespace-pre-wrap">
-                    {note.content}
-                  </p>
-                  <div className="flex items-center gap-2 mt-2">
-                    <span className="text-[10px] text-muted-foreground">
-                      {formatDate(note.updated_at)}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={`h-6 px-2 text-[10px] ml-auto ${
-                        deleteConfirmId === note.id
-                          ? "text-destructive bg-destructive/10"
-                          : "text-destructive hover:text-destructive"
-                      }`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDelete(note.id);
-                      }}
-                      data-testid={`button-delete-note-${note.id}`}
-                    >
-                      {deleteConfirmId === note.id ? "확인" : "삭제"}
-                    </Button>
-                  </div>
-                </Card>
-              ))}
+            <div className="grid grid-cols-2 gap-2 pb-24">
+              {filteredNotes.map((note) => {
+                const bgEntry = MEMO_BG_COLORS.find((c) => c.key === note.bg_color);
+                const bgStyle = bgEntry?.value ? { backgroundColor: bgEntry.value } : {};
+                return (
+                  <Card
+                    key={note.id}
+                    className="h-40 p-3 flex flex-col cursor-pointer active:opacity-80 transition-opacity relative overflow-hidden"
+                    style={bgStyle}
+                    onClick={() => handleOpenEdit(note)}
+                    data-testid={`card-note-${note.id}`}
+                  >
+                    {/* 상단: 제목 + 즐겨찾기 */}
+                    <div className="flex items-start justify-between gap-1 shrink-0">
+                      <p className="text-sm font-medium truncate leading-tight">{note.title}</p>
+                      <button
+                        className="shrink-0 ml-1"
+                        onClick={(e) => handleToggleStar(note, e)}
+                        data-testid={`button-star-note-${note.id}`}
+                      >
+                        <Star
+                          className="h-3.5 w-3.5 transition-colors"
+                          style={{
+                            fill: note.is_starred ? "#facc15" : "none",
+                            color: note.is_starred ? "#facc15" : "hsl(var(--muted-foreground))",
+                          }}
+                        />
+                      </button>
+                    </div>
+
+                    {/* 중간: 본문 */}
+                    <p className="flex-1 text-xs text-muted-foreground mt-1.5 whitespace-pre-wrap overflow-hidden leading-snug line-clamp-4">
+                      {note.content}
+                    </p>
+
+                    {/* 하단: 날짜 + 삭제 */}
+                    <div className="flex items-center gap-1 shrink-0 mt-1">
+                      <span className="text-[10px] text-muted-foreground">
+                        {formatDate(note.updated_at)}
+                      </span>
+                      <button
+                        className={`ml-auto p-0.5 rounded transition-colors ${
+                          deleteConfirmId === note.id
+                            ? "text-destructive"
+                            : "text-muted-foreground/40 hover:text-muted-foreground"
+                        }`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDelete(note.id);
+                        }}
+                        data-testid={`button-delete-note-${note.id}`}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </Card>
+                );
+              })}
             </div>
           )}
         </div>
       </div>
+
+      {/* FAB */}
       <button
         className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-14 h-14 rounded-full bg-blue-500 hover:bg-blue-600 active:bg-blue-700 text-white shadow-lg flex items-center justify-center transition-colors"
         onClick={handleOpenCreate}
+        disabled={saving}
         data-testid="button-note-add"
       >
-        <Plus className="h-7 w-7" />
+        {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-7 w-7" />}
       </button>
     </AppShell>
   );

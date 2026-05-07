@@ -129,11 +129,25 @@ export interface Memo {
   created_at: string;
 }
 
+export const MEMO_BG_COLORS = [
+  { key: "default", label: "기본", value: "" },
+  { key: "yellow", label: "노랑", value: "#fef9c3" },
+  { key: "green", label: "초록", value: "#dcfce7" },
+  { key: "blue", label: "파랑", value: "#dbeafe" },
+  { key: "pink", label: "분홍", value: "#fce7f3" },
+  { key: "orange", label: "주황", value: "#ffedd5" },
+  { key: "purple", label: "보라", value: "#ede9fe" },
+] as const;
+
+export type MemoBgColorKey = (typeof MEMO_BG_COLORS)[number]["key"];
+
 export interface ExerciseMemo {
   id: string;
   user_id: string;
   exercise_id: string;
   content: string;
+  is_starred: boolean;
+  bg_color: MemoBgColorKey;
   created_at: string;
   updated_at: string;
 }
@@ -143,6 +157,8 @@ export interface Note {
   user_id: string;
   title: string;
   content: string;
+  is_starred: boolean;
+  bg_color: MemoBgColorKey;
   created_at: string;
   updated_at: string;
 }

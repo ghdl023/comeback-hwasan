@@ -698,6 +698,28 @@ export async function getExerciseMemos(
   return memos;
 }
 
+/** 여러 exercise_id에 해당하는 메모를 한꺼번에 조회 (최신순 정렬) */
+export async function getExerciseMemosByExerciseIds(
+  userId: string,
+  exerciseIds: string[]
+): Promise<ExerciseMemo[]> {
+  if (exerciseIds.length === 0) return [];
+  const BATCH = 30; // Firestore 'in' 최대 30
+  const all: ExerciseMemo[] = [];
+  for (let i = 0; i < exerciseIds.length; i += BATCH) {
+    const batch = exerciseIds.slice(i, i + BATCH);
+    const q = query(
+      collection(db, "exercise_memos"),
+      where("user_id", "==", userId),
+      where("exercise_id", "in", batch)
+    );
+    const snap = await getDocs(q);
+    snap.docs.forEach((d) => all.push(serializeDoc<ExerciseMemo>(d.id, d.data())));
+  }
+  all.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+  return all;
+}
+
 export async function addExerciseMemo(
   data: Omit<ExerciseMemo, "id">
 ): Promise<ExerciseMemo> {
@@ -707,7 +729,7 @@ export async function addExerciseMemo(
 
 export async function updateExerciseMemo(
   id: string,
-  data: { content: string }
+  data: Partial<Pick<ExerciseMemo, "content" | "is_starred" | "bg_color">>
 ): Promise<void> {
   const ref = doc(db, "exercise_memos", id);
   await updateDoc(ref, { ...data, updated_at: new Date().toISOString() });
@@ -831,7 +853,7 @@ export async function addNote(data: Omit<Note, "id">): Promise<Note> {
   return { id: ref.id, ...data };
 }
 
-export async function updateNote(noteId: string, data: Partial<Pick<Note, "title" | "content" | "updated_at">>): Promise<void> {
+export async function updateNote(noteId: string, data: Partial<Pick<Note, "title" | "content" | "is_starred" | "bg_color" | "updated_at">>): Promise<void> {
   const ref = doc(db, "notes", noteId);
   await setDoc(ref, data, { merge: true });
 }

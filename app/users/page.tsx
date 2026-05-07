@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Loader2, Users, ArrowLeft, Plus, X } from "lucide-react";
+import { Loader2, Users, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function UsersPage() {
@@ -125,18 +125,9 @@ export default function UsersPage() {
   return (
     <AppShell
       headerLeft={
-        <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => router.push("/dashboard")}
-            data-testid="button-back-dashboard"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <Users className="h-5 w-5 text-primary" />
-          <span className="font-bold text-base">사용자 관리</span>
+        <div className="flex items-center gap-1.5">
+          <Users className="h-4.5 w-4.5 text-primary" />
+          <span className="text-sm font-bold">사용자 관리</span>
         </div>
       }
       headerRight={
