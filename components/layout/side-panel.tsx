@@ -15,10 +15,12 @@ import {
   Bug,
   Users,
   ClipboardList,
+  Target,
 } from "lucide-react";
 
 const baseMenuItems = [
   { href: "/dashboard", label: "홈", icon: Home },
+  { href: "/goals", label: "목표관리", icon: Target },
   { href: "/exercise-memos", label: "운동 노트", icon: ClipboardList },
   { href: "/notes", label: "노트", icon: StickyNote },
   { href: "/features", label: "기능 요청", icon: Lightbulb },

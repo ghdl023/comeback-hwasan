@@ -450,3 +450,31 @@ let _localIdCounter = 0;
 export function genLocalId() {
   return `tset_${++_localIdCounter}_${Date.now()}`;
 }
+
+export type GoalCategory = "free" | "workout";
+
+export const GOAL_BG_COLORS = [
+  { key: "violet",  value: "#ede9fe", text: "#7c3aed" },
+  { key: "orange",  value: "#ffedd5", text: "#c2410c" },
+  { key: "pink",    value: "#fce7f3", text: "#be185d" },
+  { key: "blue",    value: "#dbeafe", text: "#1d4ed8" },
+  { key: "green",   value: "#dcfce7", text: "#15803d" },
+  { key: "yellow",  value: "#fef9c3", text: "#a16207" },
+  { key: "gray",    value: "#f1f5f9", text: "#475569" },
+] as const;
+
+export type GoalBgColorKey = (typeof GOAL_BG_COLORS)[number]["key"];
+
+export interface Goal {
+  id: string;
+  user_id: string;
+  title: string;
+  content: string;
+  emoji: string;
+  category: GoalCategory;
+  muscle_group: string | null;
+  start_date: string; // YYYY-MM-DD
+  bg_color: GoalBgColorKey;
+  created_at: string;
+  updated_at: string;
+}

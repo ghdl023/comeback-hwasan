@@ -1,4 +1,4 @@
-import type { BodyRecord, CalendarSettings, ExerciseMemo, Memo, Note, FeatureRequest, FeatureRequestStatus, BugReport, BugReportStatus, WorkoutTemplate } from "@/lib/types";
+import type { BodyRecord, CalendarSettings, ExerciseMemo, Memo, Note, FeatureRequest, FeatureRequestStatus, BugReport, BugReportStatus, WorkoutTemplate, Goal } from "@/lib/types";
 import {
   collection,
   doc,
@@ -1054,4 +1054,92 @@ export async function unlinkWorkoutsByTemplateId(
   });
   await batch.commit();
   return updatedIds;
+}
+
+// ── Goals ────────────────────────────────────────────────────────────────────
+
+export async function getGoals(userId: string): Promise<Goal[]> {
+  const q = query(
+    collection(db, "goals"),
+    where("user_id", "==", userId)
+  );
+  const snap = await getDocs(q);
+  const goals = snap.docs.map((d) => serializeDoc<Goal>(d.id, d.data()));
+  goals.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return goals;
+}
+
+export async function addGoal(data: Omit<Goal, "id">): Promise<Goal> {
+  const ref = await addDoc(collection(db, "goals"), data);
+  return { id: ref.id, ...data };
+}
+
+export async function updateGoal(
+  id: string,
+  data: Partial<Omit<Goal, "id" | "user_id" | "created_at">>
+): Promise<void> {
+  await updateDoc(doc(db, "goals", id), data);
+}
+
+export async function deleteGoal(id: string): Promise<void> {
+  await deleteDoc(doc(db, "goals", id));
+}
+
+/**
+ * 특정 muscle_group의 운동이 수행된 날짜(YYYY-MM-DD) 배열 반환
+ * start_date 이후만 포함
+ */
+export async function getWorkoutDatesByMuscleGroup(
+  userId: string,
+  muscleGroup: string,
+  startDate: string // YYYY-MM-DD
+): Promise<string[]> {
+  // 1. 해당 muscle_group의 exercise ID 조회
+  const exQ = query(
+    collection(db, "exercises"),
+    where("user_id", "==", userId),
+    where("muscle_group", "==", muscleGroup)
+  );
+  const exSnap = await getDocs(exQ);
+  const exerciseIds = exSnap.docs.map((d) => d.id);
+  if (exerciseIds.length === 0) return [];
+
+  // 2. start_date 이후 workout 조회 (orderBy 제거 → 클라이언트 정렬)
+  const workoutQ = query(
+    collection(db, "workouts"),
+    where("user_id", "==", userId),
+    where("performed_at", ">=", startDate)
+  );
+  const workoutSnap = await getDocs(workoutQ);
+  if (workoutSnap.empty) return [];
+
+  const workoutMap = new Map<string, string>(); // workoutId → date
+  workoutSnap.docs.forEach((d) => {
+    const performed = (d.data().performed_at as string).slice(0, 10);
+    workoutMap.set(d.id, performed);
+  });
+
+  const workoutIds = [...workoutMap.keys()];
+  const CHUNK = 30;
+  const matchedDates = new Set<string>();
+
+  // 3. workout_sets에서 해당 exercise 포함 여부 확인
+  for (let i = 0; i < exerciseIds.length; i += CHUNK) {
+    const exChunk = exerciseIds.slice(i, i + CHUNK);
+    for (let j = 0; j < workoutIds.length; j += CHUNK) {
+      const wChunk = workoutIds.slice(j, j + CHUNK);
+      const setsQ = query(
+        collection(db, "workout_sets"),
+        where("exercise_id", "in", exChunk),
+        where("workout_id", "in", wChunk)
+      );
+      const setsSnap = await getDocs(setsQ);
+      setsSnap.docs.forEach((d) => {
+        const date = workoutMap.get(d.data().workout_id as string);
+        if (date) matchedDates.add(date);
+      });
+    }
+  }
+
+  return [...matchedDates].sort();
 }
