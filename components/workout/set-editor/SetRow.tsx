@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Check, ChevronDown, ChevronUp, Trash2, Circle, Pause } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Trash2, Circle } from "lucide-react";
 import type { SetFieldType } from "@/lib/types";
 import { SET_FIELD_LABELS, SET_FIELD_STEPS } from "@/lib/types";
 import type { LocalSet } from "@/lib/types";
@@ -16,7 +16,7 @@ interface SetRowProps {
   idx: number;
   isExpanded: boolean;
   isDeleteReady: boolean;
-  status: "pending" | "resting" | "done";
+  status: "pending" | "done";
   activeSetFields: SetFieldType[];
   onToggleExpand: () => void;
   onDelete: () => void;
@@ -42,7 +42,7 @@ export function SetRow({
   onWeightUnitToggle,
   onRpeChange,
 }: SetRowProps) {
-  const isDisabled = status === "done" || status === "resting";
+  const isDisabled = status === "done";
 
   return (
     <div
@@ -55,15 +55,12 @@ export function SetRow({
           className={`w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-all ${
             status === "done"
               ? "bg-emerald-500 border-emerald-500"
-              : status === "resting"
-              ? "bg-amber-500 border-amber-500"
               : "border-muted-foreground/30"
           }`}
           onClick={onStatusClick}
           data-testid={`button-complete-${idx}`}
         >
           {status === "done" && <Check className="h-3.5 w-3.5 text-white" />}
-          {status === "resting" && <Pause className="h-3.5 w-3.5 text-white" />}
           {status === "pending" && <Circle className="h-3.5 w-3.5 text-muted-foreground/40" />}
         </button>
 

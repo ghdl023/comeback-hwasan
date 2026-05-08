@@ -33,7 +33,6 @@ import { FloatingTimer } from "@/components/timer/floating-timer";
 import type { LocalSet, DayExerciseInfo } from "@/lib/types";
 import { mmssToSeconds } from "@/lib/utils";
 import { SetRow } from "./SetRow";
-import { TimerPanel } from "./TimerPanel";
 import { BulkEditPopup } from "./BulkEditPopup";
 import { ExerciseMemoScreen } from "./ExerciseMemoScreen";
 import { ExerciseListPopup } from "./ExerciseListPopup";
@@ -269,18 +268,22 @@ export function SetEditor({
     const s = localSets[idx];
     if (s.completed) {
       setConfirmResetIdx(idx);
-    } else if (effectiveRestingSetIdx === idx) {
-      stopTimer(idx);
     } else {
-      const restVal =
-        s.rest_seconds ??
-        localSets.find((ls) => ls.rest_seconds !== null && ls.rest_seconds > 0)?.rest_seconds ??
-        null;
-      startRestTimer(
-        idx,
-        restVal,
-        effectiveRestingSetIdx !== null ? effectiveRestingSetIdx : undefined
-      );
+      setLocalSets((prev) => {
+        const updated = prev.map((p, i) => {
+          if (i <= idx) {
+            return { ...p, completed: true };
+          }
+          return p;
+        });
+        updated.forEach((set, i) => {
+          if (i <= idx && !set.isNew) {
+            updateWorkoutSet(set.id, { completed: true }).catch(console.error);
+          }
+        });
+        syncToParent(updated);
+        return updated;
+      });
     }
   };
 
@@ -298,8 +301,7 @@ export function SetEditor({
     setConfirmResetIdx(null);
   };
 
-  const getSetStatus = (idx: number): "pending" | "resting" | "done" => {
-    if (effectiveRestingSetIdx === idx) return "resting";
+  const getSetStatus = (idx: number): "pending" | "done" => {
     if (localSets[idx]?.completed) return "done";
     return "pending";
   };
@@ -621,15 +623,6 @@ export function SetEditor({
           </div>
         </div>
 
-        {/* 휴식 타이머 */}
-        <div className="shrink-0 safe-area-bottom" data-testid="rest-timer-area">
-          <TimerPanel
-            timerState={effectiveTimerState}
-            localSets={localSets}
-            onStop={(setIdx) => stopTimer(setIdx)}
-            onStartRest={(setIdx, restSeconds) => startRestTimer(setIdx, restSeconds)}
-          />
-        </div>
       </div>
 
       {/* 완료 해제 확인 다이얼로그 */}
