@@ -1088,58 +1088,61 @@ export async function deleteGoal(id: string): Promise<void> {
 /**
  * 특정 muscle_group의 운동이 수행된 날짜(YYYY-MM-DD) 배열 반환
  * start_date 이후만 포함
+ * getWorkouts / getWorkoutSetsByUser / getExercises 와 동일한 방식으로 데이터 조회
  */
 export async function getWorkoutDatesByMuscleGroup(
   userId: string,
   muscleGroup: string,
   startDate: string // YYYY-MM-DD
 ): Promise<string[]> {
-  // 1. 해당 muscle_group의 exercise ID 조회
-  const exQ = query(
-    collection(db, "exercises"),
-    where("user_id", "==", userId),
-    where("muscle_group", "==", muscleGroup)
+  // 1. 사용자의 모든 workout 조회 (getWorkouts와 동일한 방식)
+  const workoutSnap = await getDocs(
+    query(collection(db, "workouts"), where("user_id", "==", userId), orderBy("performed_at", "desc"))
   );
-  const exSnap = await getDocs(exQ);
-  const exerciseIds = exSnap.docs.map((d) => d.id);
-  if (exerciseIds.length === 0) return [];
-
-  // 2. start_date 이후 workout 조회 (orderBy 제거 → 클라이언트 정렬)
-  const workoutQ = query(
-    collection(db, "workouts"),
-    where("user_id", "==", userId),
-    where("performed_at", ">=", startDate)
-  );
-  const workoutSnap = await getDocs(workoutQ);
   if (workoutSnap.empty) return [];
 
-  const workoutMap = new Map<string, string>(); // workoutId → date
-  workoutSnap.docs.forEach((d) => {
-    const performed = (d.data().performed_at as string).slice(0, 10);
-    workoutMap.set(d.id, performed);
-  });
+  const workouts = workoutSnap.docs
+    .map((d) => normalizeWorkout(serializeDoc<Workout>(d.id, d.data())))
+    .filter((w) => w.performed_at.slice(0, 10) >= startDate);
 
-  const workoutIds = [...workoutMap.keys()];
+  if (workouts.length === 0) return [];
+
+  // 2. workout_sets 조회 (getWorkoutSetsByUser와 동일한 방식)
+  const workoutIds = workouts.map((w) => w.id);
+  const allSets: WorkoutSet[] = [];
   const CHUNK = 30;
+  for (let i = 0; i < workoutIds.length; i += CHUNK) {
+    const chunk = workoutIds.slice(i, i + CHUNK);
+    const setsSnap = await getDocs(
+      query(collection(db, "workout_sets"), where("workout_id", "in", chunk))
+    );
+    setsSnap.docs.forEach((d) =>
+      allSets.push(normalizeWorkoutSet(serializeDoc<WorkoutSet>(d.id, d.data())))
+    );
+  }
+  if (allSets.length === 0) return [];
+
+  // 3. exercises 조회 (getExercises와 동일한 방식)
+  const exercisesSnap = await getDocs(
+    query(collection(db, "exercises"), where("user_id", "in", [userId, "system"]))
+  );
+  const exerciseMap = new Map<string, Exercise>();
+  exercisesSnap.docs.forEach((d) =>
+    exerciseMap.set(d.id, normalizeExercise(serializeDoc<Exercise>(d.id, d.data())))
+  );
+
+  // 4. Dashboard의 dayInfoMap과 동일한 방식으로 muscle_group 확인
+  const workoutDateMap = new Map(workouts.map((w) => [w.id, w.performed_at.slice(0, 10)]));
   const matchedDates = new Set<string>();
 
-  // 3. workout_sets에서 해당 exercise 포함 여부 확인
-  for (let i = 0; i < exerciseIds.length; i += CHUNK) {
-    const exChunk = exerciseIds.slice(i, i + CHUNK);
-    for (let j = 0; j < workoutIds.length; j += CHUNK) {
-      const wChunk = workoutIds.slice(j, j + CHUNK);
-      const setsQ = query(
-        collection(db, "workout_sets"),
-        where("exercise_id", "in", exChunk),
-        where("workout_id", "in", wChunk)
-      );
-      const setsSnap = await getDocs(setsQ);
-      setsSnap.docs.forEach((d) => {
-        const date = workoutMap.get(d.data().workout_id as string);
-        if (date) matchedDates.add(date);
-      });
+  allSets.forEach((s) => {
+    const ex = exerciseMap.get(s.exercise_id);
+    if (!ex) return;
+    if (ex.muscle_group === muscleGroup) {
+      const date = workoutDateMap.get(s.workout_id);
+      if (date) matchedDates.add(date);
     }
-  }
+  });
 
   return [...matchedDates].sort();
 }
