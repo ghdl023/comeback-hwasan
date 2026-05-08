@@ -543,6 +543,43 @@ export async function getWorkoutSetsByUser(userId: string): Promise<WorkoutSet[]
   return allSets;
 }
 
+export async function getExerciseWorkoutsByYear(
+  userId: string,
+  exerciseId: string,
+  year?: number
+): Promise<{ workouts: Workout[]; sets: WorkoutSet[] }> {
+  const targetYear = year || new Date().getFullYear();
+  const yearStr = `${targetYear}-`;
+
+  const workouts = await getWorkouts(userId);
+  const filteredWorkouts = workouts.filter((w) => w.performed_at.startsWith(yearStr));
+
+  if (filteredWorkouts.length === 0) {
+    return { workouts: [], sets: [] };
+  }
+
+  const workoutIds = filteredWorkouts.map((w) => w.id);
+  const allSets: WorkoutSet[] = [];
+  const chunkSize = 30;
+
+  for (let i = 0; i < workoutIds.length; i += chunkSize) {
+    const chunk = workoutIds.slice(i, i + chunkSize);
+    const q = query(
+      collection(db, "workout_sets"),
+      where("workout_id", "in", chunk)
+    );
+    const snap = await getDocs(q);
+    snap.docs.forEach((d) => {
+      const set = normalizeWorkoutSet(serializeDoc<WorkoutSet>(d.id, d.data()));
+      if (set.exercise_id === exerciseId) {
+        allSets.push(set);
+      }
+    });
+  }
+
+  return { workouts: filteredWorkouts, sets: allSets };
+}
+
 export async function updateWorkoutSet(
   id: string,
   data: Partial<Pick<WorkoutSet, "weight" | "reps" | "rest_seconds" | "speed" | "duration_seconds" | "incline" | "rpe" | "completed" | "set_number" | "weightUnit">>

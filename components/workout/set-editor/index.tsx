@@ -37,6 +37,7 @@ import { BulkEditPopup } from "./BulkEditPopup";
 import { ExerciseMemoScreen } from "./ExerciseMemoScreen";
 import { ExerciseListPopup } from "./ExerciseListPopup";
 import { StatsPanel } from "./StatsPanel";
+import { ExerciseHistoryDetailModal } from "./ExerciseHistoryDetailModal";
 
 interface SetEditorProps {
   exerciseId: string;
@@ -70,6 +71,7 @@ export function SetEditor({
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [exerciseListOpen, setExerciseListOpen] = useState(false);
   const [exerciseMemoOpen, setExerciseMemoOpen] = useState(false);
+  const [historyDetailOpen, setHistoryDetailOpen] = useState(false);
   const [confirmResetIdx, setConfirmResetIdx] = useState<number | null>(null);
   const [exerciseStats, setExerciseStats] = useState<ExerciseStats | null>(null);
   const saveTimers = useRef<Record<string, NodeJS.Timeout>>({});
@@ -552,7 +554,12 @@ export function SetEditor({
           )}
 
           {/* 요약 통계 */}
-          <StatsPanel localSets={localSets} date={date} stats={exerciseStats} />
+          <StatsPanel
+            localSets={localSets}
+            date={date}
+            stats={exerciseStats}
+            onDetailsClick={() => setHistoryDetailOpen(true)}
+          />
         </div>
 
         {/* 세트 목록 */}
@@ -720,6 +727,16 @@ export function SetEditor({
         userId={userId}
         exerciseId={exerciseId}
         exerciseName={exercise?.name || "운동"}
+      />
+
+      {/* 운동 상세 히스토리 및 차트 모달 */}
+      <ExerciseHistoryDetailModal
+        open={historyDetailOpen}
+        onClose={() => setHistoryDetailOpen(false)}
+        userId={userId}
+        exerciseId={exerciseId}
+        exerciseName={exercise?.name || ""}
+        muscleGroup={exercise?.muscle_group}
       />
 
       {/* 다른 운동의 타이머가 실행 중일 때 플로팅 버튼 */}

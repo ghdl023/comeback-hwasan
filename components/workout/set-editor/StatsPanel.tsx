@@ -8,6 +8,7 @@ interface StatsPanelProps {
   localSets: LocalSet[];
   date: string;
   stats: ExerciseStats | null;
+  onDetailsClick?: () => void;
 }
 
 /** Epley 공식으로 1RM 추정 */
@@ -30,7 +31,7 @@ function fmtWR(w: number | null | undefined, r: number | null | undefined): stri
   return `${fmt1dp(w)}kg × ${r}회`;
 }
 
-export function StatsPanel({ localSets, date, stats }: StatsPanelProps) {
+export function StatsPanel({ localSets, date, stats, onDetailsClick }: StatsPanelProps) {
   // ── 현재 세션 계산 ──────────────────────────────────────────────────────────
   const current = useMemo(() => {
     const valid = localSets.filter(
@@ -74,7 +75,12 @@ export function StatsPanel({ localSets, date, stats }: StatsPanelProps) {
   }, [stats, current]);
 
   return (
-    <div className="pt-2 grid grid-cols-3 gap-2 shrink-0">
+    <div
+      className={`pt-2 grid grid-cols-3 gap-2 shrink-0 ${
+        onDetailsClick ? "cursor-pointer hover:opacity-80 transition-opacity" : ""
+      }`}
+      onClick={onDetailsClick}
+    >
       {/* ── 최대 무게 ── */}
       <div className="bg-card rounded-xl border shadow-sm p-2.5 flex flex-col gap-1">
         <div className="flex items-center gap-1 text-muted-foreground">
