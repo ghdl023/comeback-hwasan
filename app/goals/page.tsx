@@ -46,7 +46,10 @@ function formatDisplayDate(dateStr: string): string {
   return dateStr.replace(/-/g, ".");
 }
 
-// ── 운동 날짜 차트 컴포넌트 ───────────────────────────────────────────────────
+// ── 운동 날짜 차트 컴포넌트 (GitHub contribution graph 스타일) ────────────────
+const MONTH_LABELS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const DOW_LABELS = ["", "Mon", "", "Wed", "", "Fri", ""];
+
 function WorkoutCalendarChart({
   workoutDates,
   startDate,
@@ -56,74 +59,114 @@ function WorkoutCalendarChart({
 }) {
   const dateSet = useMemo(() => new Set(workoutDates), [workoutDates]);
 
-  // 시작일부터 오늘까지 월별로 날짜 배열 생성
-  const months = useMemo(() => {
-    const start = new Date(startDate);
-    const end = new Date();
-    const result: { year: number; month: number; days: (string | null)[] }[] = [];
+  // 현재 년도 1월 1일 ~ 12월 31일 전체를 주 단위 격자 생성
+  const { weeks, monthLabels } = useMemo(() => {
+    const year = new Date().getFullYear();
+    const yearStart = new Date(year, 0, 1);   // 1월 1일
+    const yearEnd   = new Date(year, 11, 31); // 12월 31일
 
-    let cur = new Date(start.getFullYear(), start.getMonth(), 1);
-    while (cur <= end) {
-      const year = cur.getFullYear();
-      const month = cur.getMonth();
-      const firstDow = new Date(year, month, 1).getDay(); // 0=일
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
+    // 1월 1일이 속한 주의 일요일로 이동
+    const gridStart = new Date(yearStart);
+    gridStart.setDate(gridStart.getDate() - gridStart.getDay());
 
-      const days: (string | null)[] = Array(firstDow).fill(null);
-      for (let d = 1; d <= daysInMonth; d++) {
-        const ds = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-        days.push(ds < startDate || ds > toDateStr(end) ? null : ds);
+    const weeks: (string | null)[][] = [];
+    const monthLabels: { label: string; weekIndex: number }[] = [];
+    let lastMonth = -1;
+    const cur = new Date(gridStart);
+
+    while (cur <= yearEnd) {
+      const week: (string | null)[] = [];
+      for (let dow = 0; dow < 7; dow++) {
+        const ds = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, "0")}-${String(cur.getDate()).padStart(2, "0")}`;
+        // 현재 년도 범위 안의 날짜만 표시, 그 외는 빈 칸
+        week.push(cur >= yearStart && cur <= yearEnd ? ds : null);
+        cur.setDate(cur.getDate() + 1);
       }
-      result.push({ year, month, days });
-      cur = new Date(year, month + 1, 1);
+      const firstValid = week.find((d) => d !== null);
+      if (firstValid) {
+        const m = new Date(firstValid + "T00:00:00").getMonth();
+        if (m !== lastMonth) {
+          monthLabels.push({ label: MONTH_LABELS[m], weekIndex: weeks.length });
+          lastMonth = m;
+        }
+      }
+      weeks.push(week);
     }
-    return result.reverse(); // 최신 월 먼저
-  }, [startDate]);
+    return { weeks, monthLabels };
+  }, []);
 
-  if (workoutDates.length === 0) {
-    return (
-      <p className="text-xs text-muted-foreground text-center py-4">
-        해당 기간 운동 기록이 없습니다.
-      </p>
-    );
-  }
+  const CELL = 11; // px
+  const GAP = 2;   // px
+  const DOW_W = 24; // 요일 레이블 너비 px
 
   return (
-    <div className="space-y-4">
-      {months.map(({ year, month, days }) => (
-        <div key={`${year}-${month}`}>
-          <p className="text-[11px] font-medium text-muted-foreground mb-1.5">
-            {year}.{String(month + 1).padStart(2, "0")}
-          </p>
-          <div className="grid grid-cols-7 gap-0.5">
-            {["일","월","화","수","목","금","토"].map((d) => (
-              <div key={d} className="text-[9px] text-center text-muted-foreground/60 pb-0.5">{d}</div>
-            ))}
-            {days.map((ds, i) => {
-              const hit = ds !== null && dateSet.has(ds);
-              const isToday = ds === toDateStr(new Date());
-              return (
-                <div
-                  key={i}
-                  className={`aspect-square rounded-sm flex items-center justify-center text-[10px] ${
-                    ds === null
-                      ? ""
-                      : hit
-                      ? "bg-primary text-primary-foreground font-bold"
-                      : isToday
-                      ? "border border-primary/40 text-primary"
-                      : "bg-muted/30 text-muted-foreground"
-                  }`}
-                >
-                  {ds !== null ? new Date(ds).getDate() : ""}
-                </div>
-              );
-            })}
-          </div>
+    <div className="w-full">
+      <div className="overflow-x-auto pb-1">
+      <div style={{ display: "inline-flex", flexDirection: "column", minWidth: "max-content" }}>
+        {/* 월 레이블 행 */}
+        <div style={{ display: "flex", paddingLeft: DOW_W, marginBottom: 4 }}>
+          {weeks.map((_, wi) => {
+            const ml = monthLabels.find((m) => m.weekIndex === wi);
+            return (
+              <div
+                key={wi}
+                style={{ width: CELL + GAP, fontSize: 9, color: "var(--muted-foreground)", whiteSpace: "nowrap" }}
+              >
+                {ml ? ml.label : ""}
+              </div>
+            );
+          })}
         </div>
-      ))}
-      <p className="text-[11px] text-muted-foreground text-center">
-        총 <span className="font-bold text-primary">{workoutDates.length}일</span> 운동 완료
+
+        {/* 요일 레이블 + 격자 */}
+        <div style={{ display: "flex" }}>
+          {/* 요일 레이블 열 */}
+          <div style={{ width: DOW_W, display: "flex", flexDirection: "column", gap: GAP, marginRight: 0 }}>
+            {DOW_LABELS.map((label, i) => (
+              <div
+                key={i}
+                style={{ height: CELL, fontSize: 9, color: "var(--muted-foreground)", display: "flex", alignItems: "center" }}
+              >
+                {label}
+              </div>
+            ))}
+          </div>
+
+          {/* 주 격자 */}
+          {weeks.map((week, wi) => (
+            <div key={wi} style={{ display: "flex", flexDirection: "column", gap: GAP, marginRight: GAP }}>
+              {week.map((ds, di) => {
+                const hit = ds !== null && dateSet.has(ds);
+                const isToday = ds === toDateStr(new Date());
+                return (
+                  <div
+                    key={di}
+                    title={ds ?? ""}
+                    className={
+                      ds === null
+                        ? ""
+                        : hit
+                        ? "bg-primary"
+                        : isToday
+                        ? "ring-1 ring-primary bg-muted/30"
+                        : "bg-muted/30 ring-1 ring-border"
+                    }
+                    style={{ width: CELL, height: CELL, borderRadius: 2 }}
+                  />
+                );
+              })}
+            </div>
+          ))}
+        </div>
+
+      </div>
+      </div>
+      {/* 하단 요약 - 스크롤 밖에 고정 */}
+      <p className="text-[11px] text-muted-foreground text-center mt-2">
+        {workoutDates.length === 0
+          ? "해당 기간 운동 기록이 없습니다."
+          : <>총 <span className="font-bold text-primary">{workoutDates.length}일</span> 운동 완료</>
+        }
       </p>
     </div>
   );
