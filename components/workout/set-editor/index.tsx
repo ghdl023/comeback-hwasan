@@ -522,30 +522,30 @@ export function SetEditor({
         {/* 운동 이름 */}
         <div className="px-4 py-3 border-b">
           <div className="flex items-center gap-2">
-            <Dumbbell className="h-5 w-5 text-primary" />
+            {/* <Dumbbell className="h-5 w-5 text-primary" /> */}
             <h2 className="text-lg font-bold flex-1">{exercise?.name || "운동"}</h2>
-            <button
-              className="shrink-0 active:scale-90 transition-transform flex items-center justify-center"
-              onClick={() => setExerciseMemoOpen(true)}
-              data-testid="button-exercise-memo"
-            >
-              <ClipboardList className="h-5 w-5 text-muted-foreground" />
-            </button>
-            <button
-              className="shrink-0 active:scale-90 transition-transform flex items-center justify-center"
-              onClick={() => {
-                const name = exercise?.name || "운동";
-                const searchName = name.includes(":") ? name.split(":")[0] : name;
-                const q = encodeURIComponent(searchName);
-                window.open(
-                  `https://www.youtube.com/results?search_query=${q}&sp=EgIYAQ%253D%253D`,
-                  "_blank"
-                );
-              }}
-              data-testid="button-youtube-search"
-            >
-              <Search className="h-5 w-5 text-muted-foreground" />
-            </button>
+              <button
+                className="shrink-0 active:scale-90 transition-transform flex items-center justify-center"
+                onClick={() => setExerciseMemoOpen(true)}
+                data-testid="button-exercise-memo"
+              >
+                <ClipboardList className="h-5 w-5 text-muted-foreground" />
+              </button>
+              <button
+                className="shrink-0 active:scale-90 transition-transform flex items-center justify-center"
+                onClick={() => {
+                  const name = exercise?.name || "운동";
+                  const searchName = name.includes(":") ? name.split(":")[0] : name;
+                  const q = encodeURIComponent(searchName);
+                  window.open(
+                    `https://www.youtube.com/results?search_query=${q}&sp=EgIYAQ%253D%253D`,
+                    "_blank"
+                  );
+                }}
+                data-testid="button-youtube-search"
+              >
+                <Search className="h-5 w-5 text-muted-foreground" />
+              </button>
           </div>
           {exercise?.muscle_group && (
             <Badge variant="outline" className="text-xs h-5 px-2 mt-1">

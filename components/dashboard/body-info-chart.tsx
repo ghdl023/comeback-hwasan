@@ -117,6 +117,8 @@ const MetricChart = memo(function MetricChart({
   const lineDot = useMemo(() => ({ r: 3, fill: color, stroke: "white", strokeWidth: 1.5 }), [color]);
   const lineActiveDot = useMemo(() => ({ r: 5, fill: color, stroke: "white", strokeWidth: 2 }), [color]);
 
+  const change = chartData.length >= 2 ? latest.value - chartData[chartData.length - 2].value : 0;
+
   return (
     <div data-testid={`chart-${metricKey}`}>
       <div className="flex items-center justify-between mb-2">
@@ -124,20 +126,31 @@ const MetricChart = memo(function MetricChart({
           <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: color }} />
           <span className="text-xs font-bold">{label}</span>
         </div>
-        <div className="flex items-center gap-1.5">
-          {chartData.length >= 2 && (
-            <img
-              src={STATUS_IMAGES[status]}
-              alt={status}
-              className="rounded-full object-cover border border-white shadow-sm w-[70px] h-[70px]"
-            />
-          )}
-          <span className="text-sm font-bold" style={{ color }}>
-            {latest.value}{unit}
-          </span>
-          {trend === "up" && <TrendingUp className="h-3.5 w-3.5 text-orange-500" />}
-          {trend === "down" && <TrendingDown className="h-3.5 w-3.5 text-blue-500" />}
-          {trend === "flat" && <Minus className="h-3.5 w-3.5 text-muted-foreground" />}
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex items-center gap-1.5">
+            {chartData.length >= 2 && (
+              <img
+                src={STATUS_IMAGES[status]}
+                alt={status}
+                className="rounded-full object-cover border border-white shadow-sm w-[70px] h-[70px]"
+              />
+            )}
+            <div className="flex flex-col items-end gap-0.5">
+              <div className="flex items-center gap-1">
+                <span className="text-sm font-bold" style={{ color }}>
+                  {latest.value}{unit}
+                </span>
+                {trend === "up" && <TrendingUp className="h-3.5 w-3.5 text-orange-500" />}
+                {trend === "down" && <TrendingDown className="h-3.5 w-3.5 text-blue-500" />}
+                {trend === "flat" && <Minus className="h-3.5 w-3.5 text-muted-foreground" />}
+              </div>
+              {chartData.length >= 2 && (
+                <span className="text-[10px] text-muted-foreground">
+                  ({change > 0 ? "+" : ""}{change.toFixed(1)}{unit})
+                </span>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
