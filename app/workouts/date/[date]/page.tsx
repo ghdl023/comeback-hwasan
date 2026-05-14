@@ -199,7 +199,7 @@ export default function WorkoutDateDetailPage() {
               <CalendarCheck className="h-4.5 w-4.5" />
             </Button>
           )}
-          <Button
+          {/* <Button
             variant="ghost"
             size="icon"
             className="h-8 w-8"
@@ -208,7 +208,7 @@ export default function WorkoutDateDetailPage() {
             onClick={() => alert("루틴 기능은 준비 중입니다.")}
           >
             <Repeat className="h-4.5 w-4.5" />
-          </Button>
+          </Button> */}
         </div>
       </div>
 

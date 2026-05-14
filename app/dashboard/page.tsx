@@ -1789,7 +1789,7 @@ export default function DashboardPage() {
             <CalendarCheck className="h-4 w-4" />
           </Button>
         )}
-        <Button
+        {/* <Button
           variant="ghost"
           size="icon"
           className="h-7 w-7"
@@ -1801,7 +1801,7 @@ export default function DashboardPage() {
           }}
         >
           <Repeat className="h-4 w-4" />
-        </Button>
+        </Button> */}
       </div>
     </div>
   );
@@ -1950,7 +1950,7 @@ export default function DashboardPage() {
             </span>
           </div>
         </div>
-        {totalSets > 0 && (
+        {totalSets > 0 ? (
           <SortableExerciseList
             entries={sortedExerciseEntries}
             exerciseMap={exerciseMap}
@@ -1960,6 +1960,17 @@ export default function DashboardPage() {
             onDeleteExercise={requestDeleteExercise}
             onReorder={handleExerciseReorder}
           />
+        ) : (
+          <div className="flex flex-col items-center justify-center py-12 bg-[rgb(247,247,247)] dark:bg-slate-900 rounded-lg mx-4 mb-4">
+            <img
+              src="/images/cm/no-result.png"
+              alt="운동 기록 없음"
+              className="w-32 h-32 mb-4 opacity-75"
+            />
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              하단 + 버튼을 클릭해 운동을 추가하세요.
+            </p>
+          </div>
         )}
       </div>
       {!isRestDay && (
