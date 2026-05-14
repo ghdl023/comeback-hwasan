@@ -81,6 +81,7 @@ import {
   X,
   Moon,
   Sun,
+  Wand2,
 } from "lucide-react";
 
 type DetailTab = "exercises" | "body" | "memo";
@@ -171,6 +172,9 @@ export default function DashboardPage() {
   const [templateCreateOpen, setTemplateCreateOpen] = useState(false);
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
   const [templateSelectorOpen, setTemplateSelectorOpen] = useState(false);
+  const [recommendedExercisesModalOpen, setRecommendedExercisesModalOpen] = useState(false);
+  const [selectedRecommendedCategory, setSelectedRecommendedCategory] = useState<string | null>(null);
+  const [selectedRecommendedExercises, setSelectedRecommendedExercises] = useState<Set<string>>(new Set());
   const [templates, setTemplates] = useState<WorkoutTemplate[]>(hasCached ? _dashCache!.templates : []);
   const [editingTemplate, setEditingTemplate] = useState<WorkoutTemplate | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: "exercise" | "memo"; id: string; label: string } | null>(null);
@@ -341,6 +345,12 @@ export default function DashboardPage() {
     return `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate.getDate()).padStart(2, "0")}`;
   }, [selectedDate]);
 
+  const recentTwoWeeksWorkouts = useMemo(() => {
+    const twoWeeksAgo = new Date();
+    twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
+    return workouts.filter(w => new Date(w.performed_at) >= twoWeeksAgo);
+  }, [workouts]);
+
   useEffect(() => {
     if (!user) return;
     setBodyWeight("");
@@ -469,6 +479,57 @@ export default function DashboardPage() {
       .sort((a, b) => a.set_number - b.set_number);
     return recentSets.map((s) => ({ reps: s.reps, weight: s.weight, rest_seconds: s.rest_seconds }));
   }, [workouts, sets]);
+
+  const getExercisesByRecentCategory = useCallback((muscleGroup: string): { exercise: Exercise; latestDate: string; highestWeightSet: WorkoutSet | null }[] => {
+    const twoWeeksAgo = new Date();
+    twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
+
+    const workoutDateMap = new Map(workouts.map((w) => [w.id, w.performed_at]));
+    const exerciseSetsMap = new Map<string, WorkoutSet[]>();
+
+    sets.forEach(s => {
+      const workoutDate = workoutDateMap.get(s.workout_id);
+      if (workoutDate && new Date(workoutDate) >= twoWeeksAgo) {
+        if (!exerciseSetsMap.has(s.exercise_id)) {
+          exerciseSetsMap.set(s.exercise_id, []);
+        }
+        exerciseSetsMap.get(s.exercise_id)!.push(s);
+      }
+    });
+
+    const detailedExercises = exercises.filter(
+      e => e.muscle_group === muscleGroup &&
+           e.parent_id !== null &&
+           exerciseSetsMap.has(e.id)
+    );
+
+    return detailedExercises.map(ex => {
+      const exSets = exerciseSetsMap.get(ex.id) || [];
+      const sortedSets = exSets.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      const latestSet = sortedSets[0];
+      const latestDate = latestSet?.created_at || "";
+      const highestWeightSet = exSets.reduce((max, current) => {
+        const currentWeight = current.weight || 0;
+        const maxWeight = max?.weight || 0;
+        return currentWeight > maxWeight ? current : max;
+      }, null as WorkoutSet | null);
+
+      return {
+        exercise: ex,
+        latestDate,
+        highestWeightSet,
+      };
+    }).sort((a, b) => new Date(b.latestDate).getTime() - new Date(a.latestDate).getTime());
+  }, [workouts, sets, exercises]);
+
+  const handleAddRecommendedExercises = async () => {
+    if (selectedRecommendedExercises.size === 0) return;
+    const selectedExercises = exercises.filter(e => selectedRecommendedExercises.has(e.id));
+    await handleExercisesSelected(selectedExercises);
+    setRecommendedExercisesModalOpen(false);
+    setSelectedRecommendedCategory(null);
+    setSelectedRecommendedExercises(new Set());
+  };
 
   const handleExercisesSelected = async (selectedExercises: Exercise[]) => {
     if (!user || selectedExercises.length === 0) return;
@@ -1797,6 +1858,16 @@ export default function DashboardPage() {
                   {totalDuration}분
                 </span>
               )}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={() => setRecommendedExercisesModalOpen(true)}
+                data-testid="button-recommended-exercises"
+                title="지난운동 불러오기"
+              >
+                <Wand2 className="h-4 w-4" />
+              </Button>
               <div className="relative">
                 <Button
                   variant="ghost"
@@ -1868,15 +1939,13 @@ export default function DashboardPage() {
           </div>
           <div className="flex items-center gap-3 text-xs text-muted-foreground mb-3">
             <span className="flex items-center gap-1">
-              <Dumbbell className="h-3 w-3" />
+              <Dumbbell className="h-4 w-4" />
               {totalSets}세트
             </span>
             <span className="flex items-center gap-1">
-              <Weight className="h-3 w-3" />
-              {totalVolume > 0
-                ? totalVolume >= 1000
-                  ? `${(totalVolume / 1000).toFixed(1)}t`
-                  : `${totalVolume.toLocaleString()}kg`
+              <Weight className="h-4 w-4" />
+              {totalVolume > 0 ?
+                `${totalVolume.toFixed(1).toLocaleString()}kg`
                 : "0kg"}
             </span>
           </div>
@@ -2287,6 +2356,114 @@ export default function DashboardPage() {
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+      {recommendedExercisesModalOpen && (
+        <div className="fixed inset-0 z-[55] bg-black/50 flex items-end justify-center" onClick={() => {
+          setRecommendedExercisesModalOpen(false);
+          setSelectedRecommendedCategory(null);
+          setSelectedRecommendedExercises(new Set());
+        }}>
+          <div
+            className="w-full max-w-lg bg-background rounded-t-2xl flex flex-col max-h-[60dvh] safe-area-bottom"
+            onClick={(e) => e.stopPropagation()}
+            data-testid="recommended-exercises-modal"
+          >
+            {selectedRecommendedCategory === null ? (
+              <>
+                <div className="px-4 py-3 border-b">
+                  <h3 className="text-base font-bold">지난운동 불러오기</h3>
+                </div>
+                <div className="flex-1 overflow-y-auto px-4 py-3">
+                  <div className="grid grid-cols-3 gap-3">
+                    {(Object.keys(MUSCLE_GROUP_LABELS) as MuscleGroup[]).map((muscleGroup) => (
+                      <button
+                        key={muscleGroup}
+                        onClick={() => setSelectedRecommendedCategory(muscleGroup)}
+                        className="aspect-square flex items-center justify-center text-center px-2 py-2 text-sm font-medium hover:bg-muted/50 transition-colors border rounded-lg"
+                        data-testid={`recommended-category-${muscleGroup}`}
+                      >
+                        {MUSCLE_GROUP_LABELS[muscleGroup]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="px-4 py-3 border-b">
+                  <h3 className="text-base font-bold">{selectedRecommendedCategory && MUSCLE_GROUP_LABELS[selectedRecommendedCategory as MuscleGroup]}</h3>
+                </div>
+                <div className="flex-1 overflow-y-auto px-4 py-3">
+                  <p className="text-xs text-muted-foreground mb-3">
+                    최근 2주일내에 기록된 내역이있는 운동목록입니다.
+                  </p>
+                  <div className="space-y-2">
+                    {getExercisesByRecentCategory(selectedRecommendedCategory).map((item) => {
+                      const { exercise: ex, latestDate, highestWeightSet } = item;
+                      const dateStr = latestDate ? new Date(latestDate).toLocaleDateString('ko-KR') : '';
+                      return (
+                        <button
+                          key={ex.id}
+                          onClick={() => {
+                            const newSet = new Set(selectedRecommendedExercises);
+                            if (newSet.has(ex.id)) {
+                              newSet.delete(ex.id);
+                            } else {
+                              newSet.add(ex.id);
+                            }
+                            setSelectedRecommendedExercises(newSet);
+                          }}
+                          className={`w-full text-left p-2.5 border rounded-lg transition-colors cursor-pointer ${
+                            selectedRecommendedExercises.has(ex.id)
+                              ? 'bg-blue-600 border-blue-600 text-white'
+                              : 'hover:bg-muted/50'
+                          }`}
+                          data-testid={`recommended-exercise-${ex.id}`}
+                        >
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-medium truncate">{ex.name}</div>
+                            <div className="flex items-center justify-between gap-2 mt-1">
+                              <span className={`text-xs ${selectedRecommendedExercises.has(ex.id) ? 'text-blue-100' : 'text-muted-foreground'}`}>
+                                {dateStr}
+                              </span>
+                              {highestWeightSet && (
+                                <span className={`text-xs ${selectedRecommendedExercises.has(ex.id) ? 'text-blue-100' : 'text-muted-foreground'}`}>
+                                  {highestWeightSet.weightUnit === 'lb'
+                                    ? (highestWeightSet.weight ? (highestWeightSet.weight * 0.453592).toFixed(1) : '-')
+                                    : (highestWeightSet.weight || '-')}
+                                  kg × {highestWeightSet.reps || '-'}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="px-4 py-3 border-t flex items-center gap-2 bg-muted/30">
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => {
+                      setSelectedRecommendedCategory(null);
+                      setSelectedRecommendedExercises(new Set());
+                    }}
+                  >
+                    뒤로
+                  </Button>
+                  <Button
+                    className="flex-1"
+                    onClick={handleAddRecommendedExercises}
+                    disabled={selectedRecommendedExercises.size === 0}
+                  >
+                    추가({selectedRecommendedExercises.size})
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
