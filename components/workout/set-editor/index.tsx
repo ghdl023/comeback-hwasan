@@ -75,6 +75,7 @@ export function SetEditor({
   const [confirmResetIdx, setConfirmResetIdx] = useState<number | null>(null);
   const [exerciseStats, setExerciseStats] = useState<ExerciseStats | null>(null);
   const saveTimers = useRef<Record<string, NodeJS.Timeout>>({});
+  const pendingSaves = useRef<Record<string, LocalSet>>({});
   const statsTimer = useRef<NodeJS.Timeout | null>(null);
   const exerciseStatsRef = useRef<ExerciseStats | null>(null);
   exerciseStatsRef.current = exerciseStats;
@@ -188,14 +189,17 @@ export function SetEditor({
 
   useEffect(() => {
     return () => {
-      Object.values(saveTimers.current).forEach(clearTimeout);
+      flushPendingSaves();
     };
+  // flushPendingSaves는 ref만 사용하므로 deps 불필요
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const debouncedSave = useCallback((setData: LocalSet) => {
     if (setData.isNew) return;
     const key = setData.id;
     if (saveTimers.current[key]) clearTimeout(saveTimers.current[key]);
+    pendingSaves.current[key] = setData;
     saveTimers.current[key] = setTimeout(() => {
       updateWorkoutSet(setData.id, {
         weight: setData.weight,
@@ -210,7 +214,32 @@ export function SetEditor({
         weightUnit: setData.weightUnit,
       }).catch(console.error);
       delete saveTimers.current[key];
+      delete pendingSaves.current[key];
     }, 600);
+  }, []);
+
+  // 대기 중인 debounce 저장을 즉시 실행
+  const flushPendingSaves = useCallback(() => {
+    Object.keys(saveTimers.current).forEach((key) => {
+      clearTimeout(saveTimers.current[key]);
+      const pending = pendingSaves.current[key];
+      if (pending && !pending.isNew) {
+        updateWorkoutSet(pending.id, {
+          weight: pending.weight,
+          reps: pending.reps,
+          rest_seconds: pending.rest_seconds,
+          speed: pending.speed,
+          duration_seconds: pending.duration_seconds,
+          incline: pending.incline,
+          rpe: pending.rpe,
+          completed: pending.completed,
+          set_number: pending.set_number,
+          weightUnit: pending.weightUnit,
+        }).catch(console.error);
+      }
+    });
+    saveTimers.current = {};
+    pendingSaves.current = {};
   }, []);
 
   const startRestTimer = useCallback(
@@ -431,8 +460,7 @@ export function SetEditor({
   };
 
   const handleClose = () => {
-    Object.values(saveTimers.current).forEach(clearTimeout);
-    saveTimers.current = {};
+    flushPendingSaves();
     const updatedSets = localSets.filter((s) => !s.isNew).map((s) => ({
       id: s.id,
       workout_id: s.workout_id,
@@ -456,8 +484,7 @@ export function SetEditor({
 
   const handleSwitchExercise = useCallback(
     (newExerciseId: string) => {
-      Object.values(saveTimers.current).forEach(clearTimeout);
-      saveTimers.current = {};
+      flushPendingSaves();
       const updatedSets = localSets.filter((ls) => !ls.isNew).map((ls) => ({
         id: ls.id,
         workout_id: ls.workout_id,
@@ -478,7 +505,7 @@ export function SetEditor({
       onSetsChanged(updatedSets);
       if (onSwitchExercise) onSwitchExercise(newExerciseId);
     },
-    [localSets, sets, onSetsChanged, onSwitchExercise]
+    [localSets, sets, onSetsChanged, onSwitchExercise, flushPendingSaves]
   );
 
   return (
