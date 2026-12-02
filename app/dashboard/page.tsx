@@ -5,8 +5,6 @@ import {
   getWorkouts,
   getWorkoutSetsByUser,
   getExercises,
-  getBodyRecord,
-  saveBodyRecord,
   getMemos,
   addMemo,
   updateMemo,
@@ -16,7 +14,6 @@ import {
   deleteExerciseSetsFromWorkouts,
   getMemosByUserMonth,
   getBodyRecordsByMonth,
-  getLatestBodyRecord,
   updateWorkoutExerciseOrder,
   updateWorkoutFields,
   getCalendarSettings,
@@ -42,7 +39,6 @@ import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { AppShell } from "@/components/layout/app-shell";
@@ -53,6 +49,7 @@ import { FloatingTimer } from "@/components/timer/floating-timer";
 import { WorkoutHistoryCalendar } from "@/components/dashboard/workout-history-calendar";
 import { CalendarSettingsModal } from "@/components/dashboard/calendar-settings-modal";
 import { BodyInfoChart } from "@/components/dashboard/body-info-chart";
+import { BodyRecordEditor, BodyRecordEditorProvider } from "@/components/dashboard/body-record-editor";
 import { TemplateCreate } from "@/components/workout/template-create";
 import { useRestTimer } from "@/components/timer/rest-timer-context";
 import {
@@ -70,7 +67,6 @@ import {
   Weight,
   Plus,
   ArrowLeft,
-  Save,
   StickyNote,
   Check,
   Trash2,
@@ -121,6 +117,23 @@ let _dashCache: {
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const today = useMemo(() => new Date(), []);
+  const [selectedDate, setSelectedDate] = useState<Date>(today);
+  const selectedDateStr = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate.getDate()).padStart(2, "0")}`;
+  return (
+    <BodyRecordEditorProvider userId={user?.uid} date={selectedDateStr}>
+      <DashboardContent today={today} selectedDate={selectedDate} selectedDateStr={selectedDateStr} setSelectedDate={setSelectedDate} />
+    </BodyRecordEditorProvider>
+  );
+}
+
+function DashboardContent({ today, selectedDate, selectedDateStr, setSelectedDate }: {
+  today: Date;
+  selectedDate: Date;
+  selectedDateStr: string;
+  setSelectedDate: (date: Date) => void;
+}) {
+  const { user } = useAuth();
   const router = useRouter();
   const { timerState, timerTarget, clearTimer, setOnCompleteSet } = useRestTimer();
   const hasCached = user && _dashCache?.uid === user.uid;
@@ -128,8 +141,6 @@ export default function DashboardPage() {
   const [sets, setSets] = useState<WorkoutSet[]>(hasCached ? _dashCache!.sets : []);
   const [exercises, setExercises] = useState<Exercise[]>(hasCached ? _dashCache!.exercises : []);
   const [loading, setLoading] = useState(!hasCached);
-  const today = useMemo(() => new Date(), []);
-  const [selectedDate, setSelectedDate] = useState<Date>(today);
   const [currentMonth, setCurrentMonth] = useState(() => {
     return new Date(today.getFullYear(), today.getMonth(), 1);
   });
@@ -140,10 +151,6 @@ export default function DashboardPage() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<DetailTab>("exercises");
 
-  const [bodyWeight, setBodyWeight] = useState("");
-  const [skeletalMuscle, setSkeletalMuscle] = useState("");
-  const [bodyFat, setBodyFat] = useState("");
-  const [bodySaving, setBodySaving] = useState(false);
   const [bodyChartRefreshKey, setBodyChartRefreshKey] = useState(0);
 
   const [memos, setMemos] = useState<Memo[]>([]);
@@ -341,38 +348,11 @@ export default function DashboardPage() {
     fetchData();
   }, [user]);
 
-  const selectedDateStr = useMemo(() => {
-    return `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate.getDate()).padStart(2, "0")}`;
-  }, [selectedDate]);
-
   const recentTwoWeeksWorkouts = useMemo(() => {
     const twoWeeksAgo = new Date();
     twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
     return workouts.filter(w => new Date(w.performed_at) >= twoWeeksAgo);
   }, [workouts]);
-
-  useEffect(() => {
-    if (!user) return;
-    setBodyWeight("");
-    setSkeletalMuscle("");
-    setBodyFat("");
-    getBodyRecord(user.uid, selectedDateStr)
-      .then(async (body) => {
-        if (body) {
-          setBodyWeight(body.weight?.toString() || "");
-          setSkeletalMuscle(body.skeletal_muscle?.toString() || "");
-          setBodyFat(body.body_fat?.toString() || "");
-        } else {
-          const latest = await getLatestBodyRecord(user.uid);
-          if (latest) {
-            setBodyWeight(latest.weight?.toString() || "");
-            setSkeletalMuscle(latest.skeletal_muscle?.toString() || "");
-            setBodyFat(latest.body_fat?.toString() || "");
-          }
-        }
-      })
-      .catch((err) => console.error("Body record fetch error:", err));
-  }, [user, selectedDateStr]);
 
   useEffect(() => {
     if (!user) return;
@@ -407,30 +387,12 @@ export default function DashboardPage() {
       .catch(console.error);
   }, [user, currentMonth]);
 
-  const handleSaveBody = async () => {
-    if (!user) return;
-    setBodySaving(true);
-    try {
-      const saved = await saveBodyRecord({
-        user_id: user.uid,
-        date: selectedDateStr,
-        weight: bodyWeight ? parseFloat(bodyWeight) : null,
-        skeletal_muscle: skeletalMuscle ? parseFloat(skeletalMuscle) : null,
-        body_fat: bodyFat ? parseFloat(bodyFat) : null,
-      });
-      const prefix = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, "0")}`;
-      if (selectedDateStr.startsWith(prefix)) {
-        setMonthlyBodyRecords((prev) => {
-          const filtered = prev.filter((b) => b.date !== selectedDateStr);
-          return [...filtered, saved];
-        });
-      }
-      setBodyChartRefreshKey((k) => k + 1);
-    } catch (err) {
-      console.error("Body record save error:", err);
-    } finally {
-      setBodySaving(false);
+  const handleBodyRecordSaved = (saved: BodyRecord) => {
+    const prefix = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, "0")}`;
+    if (saved.date.startsWith(prefix)) {
+      setMonthlyBodyRecords((prev) => [...prev.filter((b) => b.date !== saved.date), saved]);
     }
+    setBodyChartRefreshKey((k) => k + 1);
   };
 
   const handleOpenMemoAdd = async () => {
@@ -1988,71 +1950,7 @@ export default function DashboardPage() {
   const bodyTab = (
     <div className="flex-1 overflow-y-auto scrollbar-hide">
       <div className="px-4 py-4 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold" data-testid="text-body-section">
-            신체정보
-          </h2>
-          <Button
-            size="sm"
-            className="h-8 px-4 text-xs gap-1.5"
-            onClick={handleSaveBody}
-            disabled={bodySaving}
-            data-testid="button-save-body"
-          >
-            {bodySaving ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Save className="h-3.5 w-3.5" />
-            )}
-            저장
-          </Button>
-        </div>
-        <Card className="p-4">
-          <div className="grid grid-cols-3 gap-3">
-            <div className="space-y-1.5">
-              <label className="text-[10px] font-medium text-muted-foreground">
-                체중 (kg)
-              </label>
-              <Input
-                type="number"
-                step="0.1"
-                placeholder="-"
-                value={bodyWeight}
-                onChange={(e) => setBodyWeight(e.target.value)}
-                className="h-9 text-sm text-center"
-                data-testid="input-body-weight"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-[10px] font-medium text-muted-foreground">
-                골격근량 (kg)
-              </label>
-              <Input
-                type="number"
-                step="0.1"
-                placeholder="-"
-                value={skeletalMuscle}
-                onChange={(e) => setSkeletalMuscle(e.target.value)}
-                className="h-9 text-sm text-center"
-                data-testid="input-skeletal-muscle"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-[10px] font-medium text-muted-foreground">
-                체지방 (%)
-              </label>
-              <Input
-                type="number"
-                step="0.1"
-                placeholder="-"
-                value={bodyFat}
-                onChange={(e) => setBodyFat(e.target.value)}
-                className="h-9 text-sm text-center"
-                data-testid="input-body-fat"
-              />
-            </div>
-          </div>
-        </Card>
+        <BodyRecordEditor onSaved={handleBodyRecordSaved} />
 
         <div className="mt-4">
           <h2 className="text-sm font-bold mb-3" data-testid="text-body-chart-section">
